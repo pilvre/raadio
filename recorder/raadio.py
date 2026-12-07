@@ -8,7 +8,9 @@
     raadio test [sekundid] [jaam]   testsalvestus
     raadio update     uuenda uusimale versioonile (seaded ja salvestused jäävad alles)
     raadio parool     näita kasutajanime, sea uus parool või eemalda see (kohalik veebileht)
+    raadio tekst      paigalda kõnetuvastus, et saated saaksid teksti (Apple Siliconiga Mac; eemalda: raadio tekst eemalda)
     raadio mcp        ühenda oma AI-agent (Claude, Cursor, Codex): transkriptid ja teemaplokid
+    raadio mcp claude | chatgpt   lisa Raadiosalvesti Claude'i või ChatGPT rakendusse
 """
 
 import os
@@ -296,24 +298,106 @@ def password():
     restart()
 
 
-def mcp():
-    """Agent käivitab selle ise (stdio); terminalis näitame, kuidas ühendada."""
-    if not sys.stdin.isatty():
+def claude_app_dir():
+    """Claude'i töölauarakenduse seadete kaust (None = rakendust pole)."""
+    if MAC:
+        dirs = [Path.home() / "Library/Application Support/Claude"]
+    elif WIN:  # Microsoft Store'i pakett hoiab seadeid oma kaustas
+        dirs = [*Path(os.environ.get("LOCALAPPDATA", "")).glob("Packages/Claude_*/LocalCache/Roaming/Claude"),
+                Path(os.environ.get("APPDATA", "")) / "Claude"]
+    else:
+        dirs = [Path.home() / ".config/Claude"]
+    return next((d for d in dirs if d.is_dir()), None)
+
+
+def mcp_add_claude(folder, server):
+    """Lisab Raadiosalvesti Claude'i rakenduse seadetesse; muud seaded jäävad samaks, vanast failist jääb koopia."""
+    import json
+    f = folder / "claude_desktop_config.json"
+    old = f.read_text(encoding="utf-8-sig") if f.exists() else ""
+    data = json.loads(old) if old.strip() else {}
+    if (data.get("mcpServers") or {}).get("raadiosalvesti") == server:
+        return False
+    data["mcpServers"] = {**(data.get("mcpServers") or {}), "raadiosalvesti": server}
+    if old:
+        f.with_name(f.name + ".enne-raadiosalvesti").write_text(old, encoding="utf-8")
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    if old:
+        tmp.chmod(f.stat().st_mode)
+    tmp.replace(f)
+    return True
+
+
+def codex_dir():
+    """ChatGPT rakendus, Codex CLI ja IDE laiendus loevad sama faili: ~/.codex/config.toml (None = pole paigaldatud)."""
+    d = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    return d if d.is_dir() else None
+
+
+def mcp_add_codex(folder, server):
+    """Lisab Raadiosalvesti faili lõppu; olemasolevaid ridu ei muudeta, vanast failist jääb koopia."""
+    import json
+    import re
+    f = folder / "config.toml"
+    old = f.read_text(encoding="utf-8-sig") if f.exists() else ""
+    if re.search(r"""(?m)^\s*\[\s*mcp_servers\s*\.\s*["']?raadiosalvesti["']?\s*\]""", old):
+        return False
+    if re.search(r"(?m)^\s*mcp_servers\s*[=.]", old):
+        raise ValueError("mcp_servers on failis teises kujus")
+    # JSON-i tekst ja loend on ka korrektne TOML
+    block = (f"[mcp_servers.raadiosalvesti]\ncommand = {json.dumps(server['command'], ensure_ascii=False)}\n"
+             f"args = {json.dumps(server['args'], ensure_ascii=False)}\n")
+    if old:
+        f.with_name(f.name + ".enne-raadiosalvesti").write_text(old, encoding="utf-8")
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text((old.rstrip() + "\n\n" if old.strip() else "") + block, encoding="utf-8")
+    if old:
+        tmp.chmod(f.stat().st_mode)
+    tmp.replace(f)
+    return True
+
+
+def mcp(target=None):
+    """Agent käivitab selle ise (stdio); terminalis näitame, kuidas ühendada. `raadio mcp claude|chatgpt` = lisa rakendusse."""
+    import json
+    import shutil
+    if not target and not sys.stdin.isatty():
         import mcp_server
         return mcp_server.serve(make_storage(env()))
-    import json
     if DOCKER:
         cmd, args = "docker", ["exec", "-i", "raadiosalvesti", "raadio", "mcp"]
     else:
         cmd, args = sys.executable, [str(HERE / "raadio.py"), "mcp"]
+    server = {"command": cmd, "args": args}
+    if target in ("claude", "chatgpt", "codex") and not DOCKER:
+        app, site, firm, folder, add = (("Claude", "https://claude.ai/download", "Anthropicu", claude_app_dir(), mcp_add_claude) if target == "claude"
+                                        else ("ChatGPT", "https://chatgpt.com/download", "OpenAI", codex_dir(), mcp_add_codex))
+        if not folder:
+            return print(f"{app} rakendust ei leitud. Paigalda see ({site}), ava korra ja proovi uuesti.")
+        try:
+            added = add(folder, server)
+        except (ValueError, AttributeError, TypeError, OSError) as e:
+            return print(f"{app} seadete faili ei õnnestunud muuta ({e}).\nLisa käsitsi – juhise näitab: raadio mcp")
+        print(f"✓ Raadiosalvesti on lisatud: {app}." if added else f"Raadiosalvesti on juba lisatud: {app}.")
+        print(f"Sulge {app} täielikult (" + ("Cmd+Q" if MAC else "ikoon tegumiribal → Quit") + "), ava uuesti ja ütle: „Tee uutele saadetele teemad.“")
+        return print(f"NB: {app} saadab loetud tekstid {firm} serverisse.")
     quoted = " ".join(f'"{a}"' if " " in a else a for a in [cmd, *args])
+    # Claude Code'i paigaldaja kaust pole alati PATH-is
+    cli = Path.home() / ".local/bin" / ("claude.exe" if WIN else "claude")
+    claude = f'"{cli}"' if not shutil.which("claude") and cli.exists() else "claude"
+    if WIN and claude != "claude":
+        claude = "& " + claude
     print("Ühenda oma AI-agent Raadiosalvestiga. Agent peab töötama samas arvutis.\n")
-    print(f"Claude Code:\n  claude mcp add -s user raadiosalvesti -- {quoted}\n")
-    print(f"Codex:\n  codex mcp add raadiosalvesti -- {quoted}\n")
-    print("Claude'i töölauarakendus (Settings → Developer → Edit Config) või Cursor (~/.cursor/mcp.json):")
-    print(json.dumps({"mcpServers": {"raadiosalvesti": {"command": cmd, "args": args}}}, ensure_ascii=False, indent=2))
-    print("\nSiis ütle agendile nt: „Tee viimasele Keskpäevatunnile teemaplokid.“")
-    print("NB: agent saadab loetud transkriptid oma AI-teenusesse. Teemad on isiklikuks kasutuseks nagu salvestusedki.")
+    if not DOCKER:
+        print("Claude'i rakendus:\n  raadio mcp claude\n\nChatGPT rakendus (ka Codex):\n  raadio mcp chatgpt\n")
+    print(f"Claude Code:\n  {claude} mcp add -s user raadiosalvesti -- {quoted}\n")
+    if DOCKER:
+        print(f"Codex:\n  codex mcp add raadiosalvesti -- {quoted}\n")
+    print("Cursor (~/.cursor/mcp.json) ja teised:")
+    print(json.dumps({"mcpServers": {"raadiosalvesti": server}}, ensure_ascii=False, indent=2))
+    print("\nSiis ütle agendile: „Tee uutele saadetele teemad.“ (saatel peab olema tekst – „Transkribeeri“)")
+    print("NB: agent saadab loetud tekstid oma AI-teenusesse. Teemad on isiklikuks kasutuseks nagu salvestusedki.")
 
 
 def main(argv):
@@ -341,7 +425,12 @@ def main(argv):
         except (KeyboardInterrupt, EOFError):
             print("\nKatkestatud – midagi ei muudetud.")
     elif cmd == "mcp":
-        mcp()
+        mcp(argv[2] if len(argv) > 2 else None)
+    elif cmd == "tekst":
+        if not MAC:
+            return print("`raadio tekst` töötab praegu ainult Apple Siliconiga Macis. Mujal sea oma whisper-serveri aadress (WHISPER_URL, vt AGENTS.md).")
+        import speech_setup
+        speech_setup.main(argv[2] if len(argv) > 2 else None, env())
     elif cmd == "update":
         update()
     elif cmd == "test":

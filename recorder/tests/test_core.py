@@ -196,6 +196,38 @@ def test_mcp_topics_roundtrip():
         assert mcp.handle(lib, {"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
 
 
+def test_mcp_add_claude_keeps_settings():
+    import json
+    import tempfile
+    from pathlib import Path
+    import raadio
+    with tempfile.TemporaryDirectory() as tmp:
+        f, srv = Path(tmp) / "claude_desktop_config.json", {"command": "py", "args": ["mcp"]}
+        assert raadio.mcp_add_claude(Path(tmp), srv)  # faili veel pole
+        f.write_text('{"preferences": {"a": "õ"}, "mcpServers": {"muu": {"command": "x"}}}', encoding="utf-8")
+        assert raadio.mcp_add_claude(Path(tmp), srv) and not raadio.mcp_add_claude(Path(tmp), srv)
+        assert json.loads(f.read_text(encoding="utf-8")) == {"preferences": {"a": "õ"}, "mcpServers": {"muu": {"command": "x"}, "raadiosalvesti": srv}}
+        f.write_text("{katki", encoding="utf-8")
+        try:
+            raadio.mcp_add_claude(Path(tmp), srv)
+            assert False
+        except ValueError:
+            assert f.read_text(encoding="utf-8") == "{katki"  # vigast faili ei puutu
+
+
+def test_mcp_add_codex_appends():
+    import tempfile
+    from pathlib import Path
+    import raadio
+    with tempfile.TemporaryDirectory() as tmp:
+        f, srv = Path(tmp) / "config.toml", {"command": "C:\\py õ.exe", "args": ["mcp"]}
+        old = 'model = "x"\n[mcp_servers.muu]\ncommand = "y"\n'
+        f.write_text(old, encoding="utf-8")
+        assert raadio.mcp_add_codex(Path(tmp), srv) and not raadio.mcp_add_codex(Path(tmp), srv)
+        text = f.read_text(encoding="utf-8")
+        assert text == old + '\n[mcp_servers.raadiosalvesti]\ncommand = "C:\\\\py õ.exe"\nargs = ["mcp"]\n'
+
+
 def test_feed_chapters():
     import xml.etree.ElementTree as ET
     import webserver as w

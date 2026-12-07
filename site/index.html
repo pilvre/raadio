@@ -761,6 +761,14 @@
         </div>
         <div class="card">
           <div class="ico"><svg viewBox="0 0 24 24">
+              <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
+            </svg></div>
+          <h3>Hüppa teema juurde</h3>
+          <p>Sinu Claude või ChatGPT jagab saate teemadeks. Klõpsa ja kuula otse sealt – ka podcastirakenduses.
+            <a href="#teemad" onclick="document.getElementById('teemad').open = true">Kuidas?</a></p>
+        </div>
+        <div class="card">
+          <div class="ico"><svg viewBox="0 0 24 24">
               <path d="M4 12a8 8 0 0 1 16 0M7 12a5 5 0 0 1 10 0" />
               <circle cx="12" cy="12" r="1.5" />
             </svg></div>
@@ -774,7 +782,7 @@
           <h3>Koristab ise</h3>
           <p>Hoia alles nt 2 viimast saadet – vana kustub, kui uus on valmis. Lukusta saade, mida tahad alles hoida.</p>
         </div>
-        <div class="card">
+        <div class="card" style="grid-column:1/-1">
           <div class="ico"><svg viewBox="0 0 24 24">
               <rect x="3" y="4" width="18" height="12" rx="2" />
               <path d="M8 20h8M12 16v4" />
@@ -936,6 +944,21 @@
         </ul>
         <p>Üks reegel: <b>ära kirjuta paroole ega Cloudflare'i võtmeid chatti</b> – need sisestad ise, kui installer
           küsib. Hea agent teab seda niikuinii.</p>
+      </details>
+      <details id="teemad">
+        <summary>Kuidas saated teemadeks jagada?</summary>
+        <p>Sinu arvuti kirjutab saate jutu tekstiks ja sinu enda AI-agent teeb sellest klõpsatavad teemad. Praegu
+          Apple Siliconiga Macis (M1 või uuem). Seadista üks kord Terminalis:</p>
+        <ul style="color:var(--muted);font-size:15px;margin:0 0 12px;padding-left:20px">
+          <li><code>raadio update</code> – kui salvesti on varem paigaldatud</li>
+          <li><code>raadio tekst</code> – paigaldab kõnetuvastuse (laeb 1,6 GB)</li>
+          <li><code>raadio mcp claude</code> või <code>raadio mcp chatgpt</code> – ühendab rakenduse; seejärel sulge see
+            täielikult ja ava uuesti</li>
+        </ul>
+        <p>Edaspidi vali saatel „Transkribeeri“ ja ütle agendile: <b>„Tee uutele saadetele teemad.“</b> Värskenda lehte
+          või podcasti ja ongi olemas.</p>
+        <p>Heli arvutist ei lahku, aga saate tekst läheb sinu valitud AI-teenusesse ja kulutab selle limiiti. Tekstid ja
+          teemad on isiklikuks kasutuseks nagu salvestusedki.</p>
       </details>
       <details>
         <summary>Kuidas kuulata kodust väljas (kohalik režiim)?</summary>

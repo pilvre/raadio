@@ -18,6 +18,7 @@ Jaamad: Raadio Kuku, Vikerraadio, Raadio 2, Klassikaraadio, Raadio 4, Raadio Tal
 - **Pleier:** jätkab sealt, kus pooleli jäi; 15 s / 30 s kerimine, kiirus 1–2×, lukustuskuva juhtnupud, klaviatuuri otseteed
 - **Otse-eeter:** ▶ Otse kuulab valitud jaama kohe
 - **Salvesta kohe:** ⏺ Salvesta paneb valitud jaama kohe salvestama 30–180 minutiks (pikem salvestus jaguneb täistundide kaupa); „Lõpeta kohe“ peatab ja salvestatu jääb alles
+- **Teemad:** sinu AI-agent jagab saate teemadeks – klõpsa ja hüppa otse huvitava jutu juurde, ka podcastirakenduses
 - **Telefoni laadimine** kuulamiseks ilma võrguta või MP3 failina
 - **Heli:** mono 64 kbps (vaikimisi, jutusaated) või stereo 128 kbps (muusika) – „Minu saated“ → Salvestuse heli
 - Katkenud salvestus päästetakse sildiga „katkestatud“
@@ -111,6 +112,32 @@ Vaja lisaks: Node.js, Cloudflare konto.
 
 Ilma `AUTH_USER`/`AUTH_PASS` saladusteta ei lase leht kedagi sisse.
 
+## Teemad: hüppa otse huvitava jutu juurde
+
+Sinu enda AI-agent loeb saate teksti läbi ja jagab saate teemadeks. Teemad on klõpsatavad salvestuse all ja pleieris ning peatükkidena podcastirakenduses (AntennaPod; Apple Podcasts alates iOS 26.2).
+
+**Vaja on:** saate teksti – selle teeb sinu arvuti ise – ja AI-agenti samas arvutis.
+
+**1. Kõnetuvastus (üks kord):** käivita `raadio tekst`. Praegu Apple Siliconiga Macis (M1 või uuem): laeb 1,6 GB, pärast jääb kettale 0,9 GB ja server hoiab mälus umbes 1,2 GB. Heli arvutist ei lahku. Eemaldamine: `raadio tekst eemalda`. Mujal saab kasutada oma whisper-serverit (`WHISPER_URL`, vt [AGENTS.md](AGENTS.md)).
+
+**2. Agent (üks kord):**
+
+| Agent | |
+|---|---|
+| Claude'i rakendus (Mac, Windows) | käivita `raadio mcp claude`, sulge Claude täielikult ja ava uuesti |
+| ChatGPT rakendus (Mac, Windows), Codex | käivita `raadio mcp chatgpt`, sulge ChatGPT täielikult ja ava uuesti |
+| Claude Code, Cursor jt | `raadio mcp` näitab sinu arvuti jaoks valmis käsku |
+
+**Edaspidi:**
+
+1. Vali saatel „Transkribeeri“ – kavas, „Minu saadetes“ või üksiku salvestuse all. Tekst tekib pärast salvestust ise.
+2. Ütle agendile: **„Tee uutele saadetele teemad.“**
+3. Värskenda lehte või podcasti-feedi.
+
+Veel võid küsida: „Mis saates räägiti Rail Balticust?“, „Tee tänasest Digitunnist lühikokkuvõte“, „Paranda Sihiku teemades külalise nimi“. Kui agent oskab ülesandeid ajastada, lase tal teemad teha iga päev ise.
+
+Agent näeb ainult salvestuste nimekirja, tekste ja teemasid; kustutada ega seadeid muuta ta Raadiosalvesti kaudu ei saa. Loetud tekst läheb sinu valitud AI-teenusesse ja kulutab selle limiiti (tund juttu ≈ 50 000 tähemärki). Tekstid ja teemad on isiklikuks kasutuseks nagu salvestusedki.
+
 ## Taustateenuse juhtimine
 
 | Käsk | |
@@ -121,7 +148,8 @@ Ilma `AUTH_USER`/`AUTH_PASS` saladusteta ei lase leht kedagi sisse.
 | `raadio url` | veebilehe aadress |
 | `raadio test [sek] [jaam]` | testsalvestus, nt `raadio test 30 vikerraadio` |
 | `raadio update` | uuenda uusimale versioonile (seaded ja salvestused jäävad alles) |
-| `raadio mcp` | näita, kuidas ühendada oma AI-agent (Claude, Cursor, Codex), mis loeb transkripte ja teeb saadetele teemaplokid; vajab transkripte (vt AGENTS.md) |
+| `raadio tekst` | paigalda kõnetuvastus, et saated saaksid teksti (Apple Siliconiga Mac) |
+| `raadio mcp` | ühenda oma AI-agent, mis teeb saadetele teemad (vt [Teemad](#teemad-hüppa-otse-huvitava-jutu-juurde)) |
 | `raadio parool` | näita kasutajanime, sea uus parool või eemalda see (ununenud parool) |
 
 **Uuendused.** Salvesti kontrollib kord 12 tunni jooksul faili `https://raadio.mastering.ee/version.json` (muid andmeid ei saadeta). Kui on uuem versioon, näitavad seda veebileht („⬆ Uuendus saadaval“) ja `raadio`. Uuenda käsuga `raadio update` – see hoiatab, kui salvestus parasjagu käib. Kontrolli saab välja lülitada: `UPDATE_CHECK=0` seadete failis. **Cloudflare'i (R2) variandis** tuleb veebileht sinu GitHubi koopiast – uuenda seda GitHubis: oma koopia → **Sync fork → Update branch** (leht näitab „⬆ Uuenda veebilehte“, kui salvesti on uuem).
