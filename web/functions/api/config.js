@@ -1,6 +1,6 @@
 // Salvestusvalikud (config.json R2-s), loeb ja kirjutab ka Maci salvesti.
 //   shows:    [{id, name, station, reruns, keep}]   – "salvesta kõik saated"
-//   episodes: [{id, station, start, end, title, rerun, description, show, auto}]
+//   episodes: [{id, station, start, end, title, rerun, description, show, auto, transcribe}]
 //             – konkreetsed ajad; auto = brauser koostas saate tellimuse põhjal (ERR)
 //   timers:   [{id, station, name, days[0..6], start "HH:MM", end "HH:MM", keep, enabled}]
 // keep = mitu viimast episoodi alles hoida (null = vaikimisi 14 päeva)
@@ -37,7 +37,7 @@ export async function onRequestPut({ env, request }) {
         description: str(e.description, 2000),
         show: e.show ? { id: normId(e.show.id), name: str(e.show.name), description: str(e.show.description, 300),
           thumbnail: e.show.thumbnail ? str(e.show.thumbnail, 500) : null } : undefined,
-        auto: !!e.auto,
+        auto: !!e.auto, transcribe: !!e.transcribe,
         ...(e.title_prefix ? { title_prefix: str(e.title_prefix, 120) } : {}),
         ...(Array.isArray(e.lineup) ? { lineup: e.lineup.slice(0, 24).map((x) => ({ start: str(x.start, 40), end: str(x.end, 40), name: str(x.name, 120) })) } : {}),
       })),

@@ -88,7 +88,7 @@ def normalize_config(body):
             **({"show": {"id": _norm_id(sh["id"]), "name": _s(sh.get("name")),
                          "description": _s(sh.get("description")),
                          "thumbnail": _s(sh["thumbnail"], 500) if sh.get("thumbnail") else None}} if sh else {}),
-            "auto": bool(e.get("auto")),
+            "auto": bool(e.get("auto")), "transcribe": bool(e.get("transcribe")),
             **({"title_prefix": _s(e["title_prefix"], 120)} if e.get("title_prefix") else {}),
             **({"lineup": [{"start": _s(x.get("start"), 40), "end": _s(x.get("end"), 40), "name": _s(x.get("name"), 120)}
                            for x in e["lineup"][:24] if isinstance(x, dict)]} if isinstance(e.get("lineup"), list) else {}),
@@ -273,12 +273,16 @@ def make_handler(store, auth, lan=None):
                     key = (q.get("key") or [""])[0]
                     if method in ("PUT", "DELETE") and not re.fullmatch(r"rec/[\w.-]+\.mp3", key):
                         return self.send_text("bad key", 400)
+                    if method == "PUT" and "transcribe" in q:  # ?key=…&transcribe=1|0
+                        self.set_wanted(key, q["transcribe"][0] == "1")
+                        return self.send_json({"key": key, "transcribe": q["transcribe"][0] == "1"})
                     if method == "PUT":  # ?key=…&locked=1|0
                         self.set_locked(key, (q.get("locked") or ["1"])[0] == "1")
                         return self.send_json({"key": key, "locked": (q.get("locked") or ["1"])[0] == "1"})
                     if method == "DELETE":
                         store.delete([key, key[:-4] + ".json", text_key(key)])
                         self.set_locked(key, False)
+                        self.set_wanted(key, False)
                         self.send_response(204)
                         self.end_headers()
                         return
@@ -322,7 +326,9 @@ def make_handler(store, auth, lan=None):
             items.sort(key=lambda m: tallinn_day(m["start"]), reverse=True)
             locked = set((store.get_json("locked.json", None) or {}).get("keys", []))
             topics = store.get_json("topics.json", None) or {}  # teemaplokid (kirjutab recorder/mcp_server.py)
+            wanted = set((store.get_json("transcribe.json", None) or {}).get("keys", []))
             for m in items:
+                m["transcribe"] = bool(m.get("transcribe")) or m["key"] in wanted
                 m["locked"] = m["key"] in locked
                 m["topics"] = topics.get(m["key"]) or []
             self.send_json(items)
@@ -332,6 +338,13 @@ def make_handler(store, auth, lan=None):
             keys = set((store.get_json("locked.json", None) or {}).get("keys", []))
             keys = keys | {key} if on else keys - {key}
             store.put_json("locked.json", {"keys": sorted(keys)})
+
+        def set_wanted(self, key, on):
+            """Üksiku salvestuse transkribeerimise soov (transcribe.json – sama mis web/functions), 300 viimast."""
+            old = (store.get_json("transcribe.json", None) or {}).get("keys", [])
+            keys = [k for k in old if k != key] + ([key] if on else [])
+            if keys != old:
+                store.put_json("transcribe.json", {"keys": keys[-300:]})
 
         def audio(self, key, q, head=False):
             if not KEY_RE.match(key) or not store.exists(key):

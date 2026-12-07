@@ -491,7 +491,8 @@ class Recorder:
         self.whisper_url = None if url == "0" else url
         self.whisper_ok = False
         self.whisper_at = 0
-        self.transcribing = None  # pealkiri, mida parasjagu transkribeeritakse
+        self.transcribing = None  # salvestuse võti, mida parasjagu transkribeeritakse
+        self.transcribed = None  # viimati valmis saanud tekst (leht teab nimekirja uuendada)
         self.text_fails = {}      # võti -> ebaõnnestunud katsed
         self.warned = set()  # juba logitud vigased kirjed (mitte iga 20 s järel uuesti)
         self.cancel = set()  # käimasolevad salvestused, mis kasutaja lõpetas („Salvesta kohe“ → „Lõpeta kohe“)
@@ -542,6 +543,7 @@ class Recorder:
         """Salvestatavad episoodid: Kuku kava × saated, config.episodes (valmis ajad), taimerid."""
         shows = {norm_id(s["id"]): s for s in config.get("shows", [])}
         sched = {ep["id"]: ep for ep in self.schedule}
+        texts = {norm_id(e["id"]) for e in config.get("episodes", []) if e.get("transcribe")}
         seen = set()
 
         def emit(ep):
@@ -553,13 +555,13 @@ class Recorder:
         for ep in self.schedule:
             s = shows.get(ep["show"]["id"])
             if s and (not ep["rerun"] or s.get("reruns")) and emit(ep):
-                yield ep
+                yield {**ep, "transcribe": True} if ep["id"] in texts else ep
         for e in config.get("episodes", []):
             ep = sched.get(norm_id(e["id"]))
             if ep is None and e.get("station") and e.get("show"):
                 ep = e  # brauseris koostatud (nt ERR) – ajad on kaasas
             if ep and emit(ep):
-                yield ep
+                yield {**ep, "transcribe": True} if norm_id(e["id"]) in texts else ep
         for ep in err_planned(self.err_sched, config.get("shows", []), self.stations, datetime.now(timezone.utc)):
             if emit(ep):
                 yield ep
@@ -599,6 +601,7 @@ class Recorder:
                 "episode_end": ep.get("episode_end", ep["end"]),
                 "duration": duration,
                 "size": size,
+                **({"transcribe": True} if ep.get("transcribe") else {}),  # üksik episood kavast, „Transkribeeri“ sees
                 **extra,
             }
 
@@ -816,11 +819,12 @@ class Recorder:
 
     # --- transkriptsioon --------------------------------------------------
     def next_transcript(self):
-        """Uusim tekstita salvestus saatest/taimerist, millel on „Transkribeeri“ sees."""
+        """Enne üksikult soovitud salvestused (transcribe.json), siis uusim saatest/taimerist, millel on „Transkribeeri“ sees."""
+        wanted = set((self.get_json("transcribe.json", None) or {}).get("keys", []))
         marked = {norm_id(s["id"]) for s in self.config.get("shows", []) + self.config.get("timers", []) if s.get("transcribe")}
         todo = [m for m in list(self.meta_cache.values()) if m and not m.get("transcript")
-                and norm_id(m.get("show_id")) in marked and self.text_fails.get(m["key"], 0) < 3]
-        return max(todo, key=lambda m: parse_ts(m["start"]), default=None)
+                and (m["key"] in wanted or m.get("transcribe") or norm_id(m.get("show_id")) in marked) and self.text_fails.get(m["key"], 0) < 3]
+        return max(todo, key=lambda m: (m["key"] in wanted, parse_ts(m["start"])), default=None)
 
     def transcribe_loop(self):
         """Üks salvestus korraga, eraldi lõimes – salvestamist ei sega."""
@@ -837,7 +841,7 @@ class Recorder:
 
     def transcribe_one(self, m):
         key, t0 = m["key"], time.time()
-        self.transcribing = m.get("title") or key
+        self.transcribing = key
         try:
             with tempfile.TemporaryDirectory(prefix="kuku-") as tmp:
                 mp3 = Path(tmp) / "in.mp3"
@@ -851,6 +855,7 @@ class Recorder:
                 meta["transcript"] = True
                 self.put_json(key[:-4] + ".json", meta)
                 self.meta_cache[key[:-4] + ".json"] = meta
+            self.transcribed = key
             log(f"TRANSKRIPT {key} ({len(segments)} lõiku, {time.time() - t0:.0f} s)")
         except Exception as e:
             self.whisper_at = 0  # kontrolli, kas server on alles elus
@@ -934,6 +939,8 @@ class Recorder:
             "update": self.update,
             "transcribe": self.whisper_ok,  # veebileht näitab „Transkribeeri“ valikut
             "transcribing": self.transcribing,
+            "transcribed": self.transcribed,
+            "transcribe_failed": [k for k, n in list(self.text_fails.items()) if n >= 3],
         })
 
     def start_web(self):

@@ -15,7 +15,8 @@ export async function onRequestGet({ env }) {
   items.sort((a, b) => day(b.start).localeCompare(day(a.start)) || a.start.localeCompare(b.start));
   const locked = new Set(await lockedKeys(env));
   const topics = (await (await env.KUKU.get("topics.json"))?.json()) || {}; // teemaplokid (kirjutab recorder/mcp_server.py)
-  for (const r of items) Object.assign(r, { locked: locked.has(r.key), topics: topics[r.key] || [] });
+  const wanted = new Set(await wantedKeys(env));
+  for (const r of items) Object.assign(r, { transcribe: !!r.transcribe || wanted.has(r.key), locked: locked.has(r.key), topics: topics[r.key] || [] });
   return Response.json(items, { headers: { "cache-control": "no-store" } });
 }
 
@@ -30,9 +31,26 @@ async function setLocked(env, key, on) {
   await env.KUKU.put("locked.json", JSON.stringify({ keys: [...keys].sort() }), { httpMetadata: { contentType: "application/json" } });
 }
 
+// üksiku salvestuse transkribeerimise soov (transcribe.json – sama mis recorder/webserver.py), 300 viimast
+async function wantedKeys(env) {
+  const obj = await env.KUKU.get("transcribe.json");
+  return obj ? (await obj.json()).keys || [] : [];
+}
+async function setWanted(env, key, on) {
+  const old = await wantedKeys(env);
+  if (!on && !old.includes(key)) return;
+  const keys = [...old.filter((k) => k !== key), ...(on ? [key] : [])].slice(-300);
+  await env.KUKU.put("transcribe.json", JSON.stringify({ keys }), { httpMetadata: { contentType: "application/json" } });
+}
+
 export async function onRequestPut({ env, request }) {
   const url = new URL(request.url), key = url.searchParams.get("key") || "";
   if (!/^rec\/[\w.-]+\.mp3$/.test(key)) return new Response("bad key", { status: 400 });
+  if (url.searchParams.has("transcribe")) {
+    const want = url.searchParams.get("transcribe") === "1";
+    await setWanted(env, key, want);
+    return Response.json({ key, transcribe: want });
+  }
   const on = url.searchParams.get("locked") !== "0";
   await setLocked(env, key, on);
   return Response.json({ key, locked: on });
@@ -43,5 +61,6 @@ export async function onRequestDelete({ env, request }) {
   if (!/^rec\/[\w.-]+\.mp3$/.test(key)) return new Response("bad key", { status: 400 });
   await env.KUKU.delete([key, key.replace(/\.mp3$/, ".json"), key.replace(/^rec\/(.+)\.mp3$/, "text/$1.json")]);
   await setLocked(env, key, false);
+  await setWanted(env, key, false);
   return new Response(null, { status: 204 });
 }

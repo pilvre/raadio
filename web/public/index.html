@@ -84,6 +84,7 @@
   .hit { font-size: 13px; padding: 4px 0; cursor: pointer; }
   .hit b { color: var(--accent); font-variant-numeric: tabular-nums; margin-right: 6px; }
   .hit i { color: var(--muted); font-style: normal; display: block; }
+  .txtbtn { font: inherit; font-size: 13px; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 4px 0; cursor: pointer; }
   .topics summary { font-size: 13px; font-weight: 600; padding: 4px 0; cursor: pointer; }
   #sheet .txt { overflow-y: auto; max-height: 60vh; } #sheet .txt .hit { font-size: 15px; }
   .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px;
@@ -483,7 +484,7 @@ function bindStations(main) {
 
 function openSheet(ep) {
   const past = Date.parse(ep.end) < Date.now();
-  const epOn = config.episodes.some((e) => e.id === ep.id);
+  const epCfg = config.episodes.find((e) => e.id === ep.id), epOn = !!epCfg;
   const sh = showMarked(ep.show.id);
   const p = $("#sheetPanel");
   p.innerHTML = `<div class="stn">${esc(stationName(ep.station))}</div><h3>${esc(ep.show.name)}</h3>
@@ -492,7 +493,8 @@ function openSheet(ep) {
     ${!past && Date.parse(ep.start) <= Date.now() ? `<button class="btn" id="sLive">▶ Kuula otse-eetris</button>` : ""}
     ${past ? "<p>See saade on juba möödas.</p>" : `<button class="btn ${epOn ? "" : "primary"}" id="sEp">${epOn ? "Ära salvesta seda episoodi" : "● Salvesta see episood"}</button>`}
     <button class="btn ${sh ? "" : "primary"}" id="sShow">${sh ? "Lõpeta kõigi saadete salvestamine" : "● Salvesta kõik „" + esc(ep.show.name) + "“ saated"}</button>
-    ${sh ? `<label class="sw"><input type="checkbox" id="sRer" ${sh.reruns ? "checked" : ""}> Salvesta ka kordused</label>${keepSelect(sh)}` : ""}
+    ${sh ? `<label class="sw"><input type="checkbox" id="sRer" ${sh.reruns ? "checked" : ""}> Salvesta ka kordused</label>${keepSelect(sh)}`
+      : status?.transcribe && ep.station !== "raadio4" ? `<label class="sw"><input type="checkbox" id="sTr" ${epCfg?.transcribe ? "checked" : ""}> Transkribeeri</label>` : ""}
     <button class="btn ghost" id="sClose">Sulge</button>`;
   $("#sheet").classList.add("open");
   const close = () => $("#sheet").classList.remove("open");
@@ -501,16 +503,18 @@ function openSheet(ep) {
   $("#sheet").onclick = (e) => { if (e.target.id === "sheet") close(); };
   $("#sEp") && ($("#sEp").onclick = async () => {
     config.episodes = epOn ? config.episodes.filter((e) => e.id !== ep.id)
-      : [...config.episodes, { ...ep }];
+      : [...config.episodes, { ...ep, transcribe: !!$("#sTr")?.checked }];
     await saveConfig(); openSheet(ep); toast(epOn ? "Eemaldatud" : "Salvestatakse");
   });
   $("#sShow").onclick = async () => {
     config.shows = sh ? config.shows.filter((s) => s.id !== ep.show.id)
-      : [...config.shows, { id: ep.show.id, name: ep.show.name, station: ep.station, reruns: false }];
+      : [...config.shows, { id: ep.show.id, name: ep.show.name, station: ep.station, reruns: false, transcribe: !!$("#sTr")?.checked }];
     // dialoog jääb lahti: tellimisel ilmuvad kohe korduste ja säilituse valikud
     await saveConfig(); openSheet(ep); toast(sh ? "Saade eemaldatud" : "Kõik saated salvestatakse – vali allpool kordused ja säilitus");
     syncBrowserShows().then(() => $("#sheet").classList.contains("open") && openSheet(ep));
   };
+  // enne lisamist jääb valik ootele ja läheb kaasa sellega, mille kasutaja valib (episood või kõik saated)
+  $("#sTr") && epCfg && ($("#sTr").onchange = async (e) => { epCfg.transcribe = e.target.checked; await saveConfig(); openSheet(ep); toast("Salvestatud"); });
   $("#sRer") && ($("#sRer").onchange = async (e) => { sh.reruns = e.target.checked; await saveConfig(); await syncBrowserShows(); openSheet(ep); });
   bindKeep(p, () => { openSheet(ep); toast("Salvestatud"); });
 }
@@ -561,7 +565,6 @@ async function removeFromPhone(key) {
 const fileName = (r) => `${r.show} ${dayKey(r.start)} ${fmtTime(r.start).replace(":", ".")}${r.parts > 1 ? ` osa ${r.part}` : ""}.mp3`;
 
 const ICON = {
-  text: '<svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>',
   mp3: '<svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>',
   phone: '<svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>',
   del: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/></svg>',
@@ -634,6 +637,16 @@ const loadAllTexts = () => (textsLoading ||= (async () => {
 const hitRow = ([t, s]) => `<div class="hit" data-t="${t}"><b>${dur(t)}</b>${esc(s)}</div>`;
 // teemaplokid [[sekund, pealkiri, kokkuvõte]] – kirjutab kasutaja AI-agent (raadio mcp)
 const topicsOpen = new Set();
+// saate tekst: „Transkribeeri“ → järjekorras → „Loe teksti“
+const textState = (r) => {
+  if (r.live) return "";
+  if (r.transcript) return `<button class="txtbtn" data-text="${esc(r.key)}">Loe teksti</button>`;
+  if (!status?.transcribe || r.station === "raadio4" || !recordings.includes(r)) return "";
+  if (status.transcribing === r.key) return '<div class="sub">Transkribeerin… (tund heli võtab mõne minuti)</div>';
+  if (status.transcribe_failed?.includes(r.key)) return '<div class="sub">Transkribeerimine ebaõnnestus</div>';
+  if (r.transcribe || keepTarget(normShowId(r.show_id))?.transcribe) return '<div class="sub">Transkribeerimise järjekorras</div>';
+  return `<button class="txtbtn" data-want="${esc(r.key)}">Transkribeeri</button>`;
+};
 const topicList = (r) => !r.topics?.length ? "" : `<details class="topics" data-topics="${esc(r.key)}" ${topicsOpen.has(r.key) ? "open" : ""}><summary>Teemad (${r.topics.length})</summary>${
   r.topics.map(([t, s, sum]) => `<div class="hit" data-t="${t}"><b>${dur(t)}</b>${esc(s)}${sum ? `<i>${esc(sum)}</i>` : ""}</div>`).join("")}</details>`;
 function playAt(r, t) {
@@ -681,9 +694,8 @@ function renderRec(main) {
     html += `<div class="row ${unavail ? "unavail" : ""}" data-key="${esc(r.key)}" data-day="${d}" data-q="${esc(fold(words))}">
       ${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy">` : ""}
       <span class="body"><div class="name">${esc(r.show)}${r.live ? '<span class="tag live">salvestamisel</span>' : ""}${r.incomplete ? '<span class="tag">katkestatud</span>' : ""}${downloading[r.key] != null ? `<span class="tag dl dlp">laadin ${downloading[r.key]}%</span>` : ""}${r.rerun ? '<span class="tag">kordus</span>' : ""}</div>
-      <div class="sub">${esc(r.station_name || "Raadio Kuku")} · ${fmtTime(r.start)}–${fmtTime(r.end)}${r.parts > 1 ? ` · osa ${r.part}/${r.parts}` : ""} · ${r.live ? "seni " : ""}${dur(r.duration)}${prog} · ${Math.round(r.size / 1048576)} MB</div>${showDesc ? `<div class="desc ${descOpen.has(r.key) ? "open" : ""}" data-desc="${esc(r.key)}">${esc(r.description)}</div>` : ""}${topicList(r)}<div class="hits"></div></span>
+      <div class="sub">${esc(r.station_name || "Raadio Kuku")} · ${fmtTime(r.start)}–${fmtTime(r.end)}${r.parts > 1 ? ` · osa ${r.part}/${r.parts}` : ""} · ${r.live ? "seni " : ""}${dur(r.duration)}${prog} · ${Math.round(r.size / 1048576)} MB</div>${showDesc ? `<div class="desc ${descOpen.has(r.key) ? "open" : ""}" data-desc="${esc(r.key)}">${esc(r.description)}</div>` : ""}${topicList(r)}${textState(r)}<div class="hits"></div></span>
       ${r.live ? "" : `<span class="acts">
-        ${r.transcript ? `<button class="ib" data-text="${esc(r.key)}" title="Saate tekst" aria-label="Saate tekst">${ICON.text}</button>` : ""}
         ${onServer(r) ? `<a class="ib" href="/audio/${esc(r.key)}?dl=${encodeURIComponent(fileName(r))}" download="${esc(fileName(r))}" title="Salvesta MP3 failina" aria-label="Salvesta MP3 failina">${ICON.mp3}</a>` : ""}
         ${OFFLINE_OK ? `<button class="ib ${offline.has(r.key) ? "on" : ""}" data-phone="${esc(r.key)}" title="${offline.has(r.key) ? "Telefonis – eemalda" : "Laadi telefoni (kuulamiseks ilma võrguta)"}" aria-label="Telefoni">${ICON.phone}</button>` : ""}
         ${onServer(r) ? `<button class="ib ${r.locked ? "on" : ""}" data-lock="${esc(r.key)}" title="${r.locked ? "Lukustatud – ei kustu automaatselt (klõps eemaldab luku)" : "Lukusta – ei kustu automaatselt"}" aria-label="Lukusta">${r.locked ? ICON.lock : ICON.unlock}</button>` : ""}
@@ -715,7 +727,7 @@ function renderRec(main) {
   search();
   const find = (k) => all.find((r) => r.key === k);
   main.querySelectorAll("[data-key]").forEach((el) => el.onclick = (e) => {
-    if (e.target.closest(".acts")) return;
+    if (e.target.closest(".acts, .txtbtn")) return;
     const dsc = e.target.closest("[data-desc]");
     if (dsc) {
       dsc.classList.toggle("open") ? descOpen.add(dsc.dataset.desc) : descOpen.delete(dsc.dataset.desc);
@@ -744,6 +756,15 @@ function renderRec(main) {
       for (const x of parts) x.locked = on;
       toast(on ? `Lukustatud${parts.length > 1 ? ` (${parts.length} osa)` : ""} – ei kustu automaatselt` : "Lukk eemaldatud");
     } catch (e) { console.error(e); toast("Lukustamine ebaõnnestus – kas salvesti on uuendatud?"); }
+    render();
+  });
+  main.querySelectorAll("[data-want]").forEach((b) => b.onclick = async () => {
+    const r = find(b.dataset.want), parts = recordings.filter((x) => !x.live && !x.transcript && epKey(x) === epKey(r));
+    b.disabled = true;
+    try {
+      for (const x of parts) { await api(`/api/recordings?key=${encodeURIComponent(x.key)}&transcribe=1`, { method: "PUT" }); x.transcribe = true; }
+      toast(`Transkribeerimise järjekorras${parts.length > 1 ? ` (${parts.length} osa)` : ""}`);
+    } catch (e) { console.error(e); toast("Ei õnnestunud, proovi uuesti"); }
     render();
   });
   main.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
@@ -1019,7 +1040,15 @@ document.addEventListener("keydown", (e) => {
 // --- käivitus ---
 document.querySelectorAll("nav button").forEach((b) => b.onclick = () => { tab = b.dataset.tab; render(); if (tab !== "kava") loadRecordings(); });
 async function loadRecordings() { try { recordings = await api("/api/recordings"); render(); } catch (e) { console.error(e); } }
-async function loadStatus() { try { status = await api("/api/status"); renderStatus(); } catch {} }
+// transkribeerimise olek muutus → uuenda vaadet (mitte siis, kui kasutaja parasjagu midagi sisestab)
+let transSeen = "";
+async function loadStatus() {
+  try { status = await api("/api/status"); renderStatus(); } catch { return; }
+  const now = JSON.stringify([status?.transcribe, status?.transcribing, status?.transcribed, status?.transcribe_failed]);
+  if (now === transSeen || !["rec", "shows"].includes(tab) || document.activeElement?.matches("input, select, textarea")) return;
+  transSeen = now;
+  tab === "rec" ? loadRecordings() : render();
+}
 let appReadyResolve; const appReady = new Promise((r) => (appReadyResolve = r));
 if (location.hash === "#errimport") toast("Ootan ERR-i kava…");
 (async () => {

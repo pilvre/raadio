@@ -134,9 +134,24 @@ def test_next_transcript_only_marked_shows():
     r = k.Recorder.__new__(k.Recorder)
     r.config = {"shows": [{"id": "kuku:1", "transcribe": True}, {"id": "kuku:2"}], "timers": []}
     r.text_fails = {"rec/c.mp3": 3}
+    want = {"keys": []}
+    r.get_json = lambda key, default: want
     r.meta_cache = {n: {"key": f"rec/{n}.mp3", "show_id": s, "start": f"2026-12-0{d}T10:00:00+02:00", **x} for n, s, d, x in
                     [("a", 1, 1, {}), ("b", "kuku:2", 5, {}), ("c", "kuku:1", 4, {}), ("d", "kuku:1", 3, {"transcript": True}), ("e", "kuku:1", 2, {})]}
     assert r.next_transcript()["key"] == "rec/e.mp3"
+    r.meta_cache["f"] = {"key": "rec/f.mp3", "show_id": "kuku:9", "start": "2026-12-06T10:00:00+02:00", "transcribe": True}  # üksik episood kavast
+    assert r.next_transcript()["key"] == "rec/f.mp3"
+    want["keys"] = ["rec/b.mp3", "rec/c.mp3", "rec/d.mp3"]  # üksikult soovitud tuleb enne; valmis ja 3× ebaõnnestunud jäävad vahele
+    assert r.next_transcript()["key"] == "rec/b.mp3"
+
+
+def test_wanted_carries_episode_transcribe():
+    r = k.Recorder.__new__(k.Recorder)
+    ep = lambda i, s: {"id": i, "station": "kuku", "rerun": False, "show": {"id": s}}
+    r.stations, r.err_sched = {"kuku": {}}, {}
+    r.schedule = [ep("kuku:1", "kuku:10"), ep("kuku:2", "kuku:20"), ep("kuku:3", "kuku:30")]
+    cfg = {"shows": [{"id": "kuku:10"}], "episodes": [{"id": "kuku:1", "transcribe": True}, {"id": "kuku:2", "transcribe": True}, {"id": "kuku:3"}]}
+    assert [(e["id"], e.get("transcribe")) for e in r.wanted(cfg)] == [("kuku:1", True), ("kuku:2", True), ("kuku:3", None)]
 
 
 def test_mcp_topics_roundtrip():
