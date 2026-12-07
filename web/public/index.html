@@ -136,6 +136,15 @@
   #player .ttl { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #player .ctl { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
   #player input[type=range] { flex: 1; accent-color: var(--accent); }
+  #player .seek { flex: 1; position: relative; display: flex; min-width: 0; }
+  #player .seek input { width: 100%; min-width: 0; margin: 0; }
+  #pTicks i { position: absolute; top: 50%; width: 2px; height: 12px; margin: -6px 0 0 -1px; background: var(--muted); pointer-events: none; }
+  #pChap { display: none; align-items: center; gap: 4px; }
+  #player.chap:not(.onair) #pChap { display: flex; }
+  #player.onair #pTicks { display: none; }
+  #pTopic { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
+  #pChap .btn { padding: 4px 8px; }
+  .hit.now { font-weight: 600; } .hit.now i { font-weight: 400; }
   #player .t { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; }
   #player .big { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 18px; cursor: pointer; }
   .tag.dl { background: var(--accent-soft); color: var(--accent); }
@@ -172,11 +181,16 @@
 
 <div id="player"><div class="inner">
   <div class="ttl" id="pTitle"></div>
+  <div id="pChap">
+    <button class="txtbtn" id="pTopic" title="Näita teemasid"></button>
+    <button class="btn ghost" id="pPrevT" aria-label="Eelmine teema" title="Eelmine teema">⏮&#xFE0E;</button>
+    <button class="btn ghost" id="pNextT" aria-label="Järgmine teema" title="Järgmine teema">⏭&#xFE0E;</button>
+  </div>
   <div class="ctl">
     <button class="btn ghost" id="pBack" aria-label="15 s tagasi">↺15</button>
     <button class="big" id="pPlay" aria-label="Esita">▶</button>
     <button class="btn ghost" id="pFwd" aria-label="30 s edasi">30↻</button>
-    <input type="range" id="pSeek" min="0" max="1000" value="0">
+    <span class="seek"><input type="range" id="pSeek" min="0" max="1000" value="0"><span id="pTicks"></span></span>
     <button class="btn ghost" id="pRate">1×</button>
   </div>
   <div class="t" id="pTime" style="text-align:left"></div>
@@ -951,6 +965,50 @@ async function playLive(stationId) {
   if (tab === "kava") render();
 }
 
+// --- teemad pleieris ---
+const curTopics = () => (current?.key && (recordings.find((r) => r.key === current.key) || current).topics) || [];
+const topicAt = (ts, t) => ts.findLastIndex((x) => x[0] <= t + 0.5);
+let ticksFor = "";
+function syncTopics() {
+  const ts = curTopics();
+  $("#player").classList.toggle("chap", ts.length > 0);
+  const sig = JSON.stringify([current?.key, audio.duration, ts.map((x) => x[0])]);
+  if (sig !== ticksFor) {
+    ticksFor = sig;  // nupu keskpunkt liigub 8 px servast 8 px servani
+    $("#pTicks").innerHTML = isFinite(audio.duration) && audio.duration ? ts.map(([t]) => `<i style="left:calc(8px + (100% - 16px) * ${(t / audio.duration).toFixed(4)})"></i>`).join("") : "";
+  }
+  if (!ts.length) return;
+  const i = topicAt(ts, audio.currentTime), label = (i < 0 ? "Algus" : ts[i][1]) + " ▾";
+  if ($("#pTopic").textContent !== label) $("#pTopic").textContent = label;
+}
+// true = hüpe tehtud; false = teemasid pole või viimane teema (mitmetunnisel saatel läheb järgmisse ossa)
+function jumpTopic(dir) {
+  const ts = curTopics(), i = topicAt(ts, audio.currentTime);
+  if (!ts.length) return false;
+  if (dir < 0) audio.currentTime = i < 0 ? 0 : audio.currentTime - ts[i][0] > 5 ? ts[i][0] : ts[i - 1]?.[0] ?? 0;
+  else if (ts[i + 1]) audio.currentTime = ts[i + 1][0];
+  else {
+    const next = nextPart();
+    if (!next) return false;
+    play(next, 0);
+  }
+  return true;
+}
+function openTopics() {
+  const ts = curTopics(), r = current, now = topicAt(ts, audio.currentTime), p = $("#sheetPanel");
+  p.innerHTML = `<h3>${esc(r.title)}</h3><div class="txt">${ts.map(([t, s, sum], i) => `<div class="hit ${i === now ? "now" : ""}" data-t="${t}"><b>${dur(t)}</b>${esc(s)}${sum ? `<i>${esc(sum)}</i>` : ""}</div>`).join("")}</div>
+    <button class="btn ghost" id="sClose">Sulge</button>`;
+  const close = () => $("#sheet").classList.remove("open");
+  $("#sClose").onclick = close;
+  $("#sheet").onclick = (e) => { if (e.target.id === "sheet") close(); };
+  p.querySelectorAll("[data-t]").forEach((el) => el.onclick = () => { close(); playAt(r, +el.dataset.t); });
+  $("#sheet").classList.add("open");
+}
+$("#pTopic").onclick = openTopics;
+$("#pPrevT").onclick = () => jumpTopic(-1);
+$("#pNextT").onclick = () => jumpTopic(1) || toast("See on viimane teema");
+audio.addEventListener("loadedmetadata", syncTopics);
+
 function play(r, startAt) {
   stopHls();
   $("#player").classList.remove("onair");
@@ -975,6 +1033,7 @@ let lastSave = 0;
 audio.ontimeupdate = () => {
   if (current?.onair) return;
   if (!audio.duration || !isFinite(audio.duration)) return;
+  syncTopics();
   $("#pSeek").value = audio.currentTime / audio.duration * 1000;
   $("#pTime").textContent = `${dur(audio.currentTime)} / ${dur(audio.duration)} · −${dur(audio.duration - audio.currentTime)}`;
   if (current && Date.now() - lastSave > 5000) {
@@ -996,10 +1055,10 @@ async function resumeLive(at, tries = 0) {
   }
   if (tab === "rec") render();
 }
+const nextPart = () => current?.parts && recordings.find((r) => r.episode_start === current.episode_start && r.part === current.part + 1);
 audio.onended = () => {
   if (current?.live) return resumeLive(audio.currentTime);
-  if (!current?.parts) return;
-  const next = recordings.find((r) => r.episode_start === current.episode_start && r.part === current.part + 1);
+  const next = nextPart();
   if (next) play(next);
 };
 const syncLiveBtn = () => { const g = $("#goLive"); if (!g) return;

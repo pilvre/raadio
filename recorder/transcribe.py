@@ -4,6 +4,7 @@ Heli läheb ainult kasutaja enda serverisse (vaikimisi samas Macis, 127.0.0.1:80
 """
 
 import json
+import re
 import subprocess
 import tempfile
 import urllib.error
@@ -15,6 +16,11 @@ from urllib.parse import urlparse
 DEFAULT_URL = "http://127.0.0.1:8091/v1/audio/transcriptions"
 CHUNK_S = 600  # 10 min jupid: server töötleb päringuid järjest, teised kasutajad (CastREC) ei jää kauaks ootama
 TIMEOUT_S = 3600  # protsessoril töötav server võib olla aeglane
+
+
+# muusika peale mõtleb mudel juttu välja: kindlus (avg_logprob) on siis −1,5…−7, päris jutul üle −1
+MIN_LOGPROB = -1.2
+JUNK = re.compile(r"\W*|\* \*\d+:\d\d.*", re.S)  # ainult kirjavahemärgid või väljamõeldud ajatempel „* *02:40 - 02:29:* …“
 
 
 def text_key(key):
@@ -39,7 +45,7 @@ def parse_segments(data, offset=0):
     out = []
     for s in data.get("segments") or []:
         text = " ".join(str(s.get("text") or "").split())
-        if not text or (out and out[-1][1] == text):  # sama rida järjest = mudel jäi kordama
+        if JUNK.fullmatch(text) or (s.get("avg_logprob") or 0) < MIN_LOGPROB or (out and out[-1][1] == text):  # sama rida järjest = mudel jäi kordama
             continue
         start = float(s.get("start") or 0)
         # muusika järel venib lõigu algus muusika peale; DTW (sajandikud) teab, millal sõna tegelikult öeldi

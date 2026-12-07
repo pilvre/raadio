@@ -125,7 +125,9 @@ def test_transcript_segments():
         {"text": " Tere.", "start": 0.68, "end": 29.06, "words": [{"t_dtw": 2888}]},  # muusika järel: DTW aeg
         {"text": " Siin Kuku.", "start": 29.4, "end": 31, "words": [{"t_dtw": -1}]},
         {"text": " Siin Kuku.", "start": 31, "end": 33},                              # kordus
-        {"text": " ", "start": 33, "end": 34}]}
+        {"text": " ", "start": 33, "end": 34}, {"text": ".", "start": 34, "end": 35},
+        {"text": "fertil...", "start": 35, "end": 36, "avg_logprob": -6.3},           # muusika peale välja mõeldud
+        {"text": '* *02:40 - 02:29:* "Kuule"', "start": 36, "end": 37, "avg_logprob": -0.1}]}
     assert k.transcribe.parse_segments(data, 600) == [[628.9, "Tere."], [629.4, "Siin Kuku."]]
     assert k.transcribe.text_key("rec/a_b.mp3") == "text/a_b.json"
 
@@ -165,7 +167,7 @@ def test_mcp_topics_roundtrip():
         for n in (1, 2):
             a = (day + timedelta(hours=n)).isoformat()
             st.put_json(f"rec/s{n}.json", {"key": f"rec/s{n}.mp3", "show_id": 7, "show": "Käsi", "title": "t", "station_name": "Kuku",
-                        "start": a, "end": (day + timedelta(hours=n + 1)).isoformat(), "episode_start": (day + timedelta(hours=1)).isoformat(),
+                        "description": "Stuudios Mari\nMaasikas", "start": a, "end": (day + timedelta(hours=n + 1)).isoformat(), "episode_start": (day + timedelta(hours=1)).isoformat(),
                         "episode_end": (day + timedelta(hours=3)).isoformat(), "part": n, "parts": 2, "duration": 3600, "transcript": True})
             st.put_json(f"text/s{n}.json", {"segments": [[10.4, f"Õun {n}"], [1200.0, "pikk jutt " * 2000], [2400.0, "lõpp"]]})
         st.put_json("topics.json", {"rec/kustutatud.mp3": []})
@@ -180,13 +182,31 @@ def test_mcp_topics_roundtrip():
             page = call("get_transcript", id="s1", start=start)[0]
             text, pages = text + page, pages + 1
             start = page.rsplit('start="', 1)[1].rstrip('"') if "MORE:" in page else None
-        assert pages > 1 and text.count("[1:00:10] Õun 2") == 1 and text.count("lõpp") == 2
+        assert pages > 1 and text.count("Programme description: Stuudios Mari Maasikas") == 1 and text.count("[1:00:10] Õun 2") == 1 and text.count("lõpp") == 2
         assert "[1:00:10]" in call("search_transcripts", query="oun 2")[0]
         assert call("save_topics", id="s1", topics=[{"time": "3:30:00", "title": "x"}])[1]  # väljamõeldud aeg
         assert not call("save_topics", id="s1", topics=[{"time": "1:00:12", "title": "Teine"}, {"time": "0:10", "title": "Esimene"}])[1]
         assert st.get_json("topics.json") == {"rec/s1.mp3": [[10.4, "Esimene", ""]], "rec/s2.mp3": [[10.4, "Teine", ""]]}
+        old = json.loads(call("get_topics", id="s1")[0])
+        assert [(x["time"], x["title"]) for x in old] == [("0:00:10", "Esimene"), ("1:00:10", "Teine")]
+        before = st.get_json("topics.json")
+        call("save_topics", id="s1", topics=old)  # loetu tagasi salvestamine ei muuda midagi
+        assert st.get_json("topics.json") == before
         assert call("list_recordings", needs_topics=True)[0] == "No matching recordings."
         assert mcp.handle(lib, {"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
+
+
+def test_feed_chapters():
+    import xml.etree.ElementTree as ET
+    import webserver as w
+    rec = {"key": "rec/a.mp3", "show_id": 1, "show": "S", "title": "T", "start": "2026-12-05T12:00:00+02:00", "duration": 3600}
+    feed = lambda tp: ET.fromstring(w.build_feed([rec], "http://x", "t", "koik", topics=tp))
+    tag = "{https://podcastindex.org/namespace/1.0}chapters"
+    assert feed({}).find(f".//item/{tag}") is None
+    a, b = (feed({"rec/a.mp3": [[629.9, n, "kokkuvõte"]]}) for n in ("Piir & laht", "Muu"))
+    assert a.find(".//item/description").text.endswith("\n\n00:00:00 Algus\n00:10:29 Piir & laht")
+    urls = [f.find(f".//item/{tag}").get("url") for f in (a, b)]
+    assert urls[0].startswith("http://x/feed/t/chapters/rec/a.json?v=") and urls[0] != urls[1]
 
 
 def test_update_only_when_newer():

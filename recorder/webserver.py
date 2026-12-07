@@ -8,6 +8,7 @@ import hmac
 import json
 import re
 import threading
+import zlib
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -135,7 +136,13 @@ def _hms(sec):
     return f"{sec // 3600:02d}:{sec % 3600 // 60:02d}:{sec % 60:02d}"
 
 
-def build_feed(recs, base, token, slug, name=None):
+def chapters(topics):
+    """Teemad -> [(täissekund, pealkiri)]; esimene peatükk algab nullist."""
+    out = [(int(t[0]), t[1]) for t in topics or []]
+    return [(0, "Algus")] + out if out and out[0][0] > 0 else out
+
+
+def build_feed(recs, base, token, slug, name=None, topics=None):
     from email.utils import format_datetime
     allf = slug == "koik"
     items = sorted((r for r in recs if r.get("key", "").startswith("rec/") and (allf or show_slug(r.get("show_id")) == slug)),
@@ -151,17 +158,23 @@ def build_feed(recs, base, token, slug, name=None):
         if r.get("incomplete"):
             t += " (katkestatud)"
         desc = " – ".join(v for v in (r.get("title"), r.get("station_name"), r.get("description")) if v)
+        ch = chapters((topics or {}).get(r["key"]))
+        ch_tag = ""
+        if ch:  # ajakoodid ka kirjelduses (rakendused teevad need klõpsatavaks); v= muutub koos teemadega, sest rakendused puhverdavad
+            desc += "\n\n" + "\n".join(f"{_hms(a)} {b}" for a, b in ch)
+            ch_url = f"{base}/feed/{token}/chapters/{r['key'][:-4]}.json?v={zlib.crc32(repr(ch).encode()):x}"
+            ch_tag = f'\n  <podcast:chapters url="{_x(ch_url)}" type="application/json+chapters"/>'
         out.append(f"""<item>
   <title>{_x(t)}</title>
   <description>{_x(desc)}</description>
   <guid isPermaLink="false">{_x(r['key'])}</guid>
   <pubDate>{format_datetime(st.astimezone(timezone.utc), usegmt=True)}</pubDate>
   <enclosure url="{_x(f'{base}/feed/{token}/audio/{r["key"]}')}" length="{r.get('size') or 0}" type="audio/mpeg"/>
-  <itunes:duration>{_hms(r.get('duration'))}</itunes:duration>""" + (f'\n  <itunes:image href="{_x(r["thumbnail"])}"/>' if r.get("thumbnail") else "") + "\n</item>")
+  <itunes:duration>{_hms(r.get('duration'))}</itunes:duration>""" + (f'\n  <itunes:image href="{_x(r["thumbnail"])}"/>' if r.get("thumbnail") else "") + ch_tag + "\n</item>")
     img = (f'\n<itunes:image href="{_x(image)}"/>\n<image><url>{_x(image)}</url><title>{_x(title)}</title><link>{_x(base)}</link></image>'
            if image else "")
     return f"""<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:podcast="https://podcastindex.org/namespace/1.0">
 <channel>
 <title>{_x(title)}</title>
 <link>{_x(base)}</link>
@@ -396,6 +409,13 @@ def make_handler(store, auth, lan=None):
             token, rest = parts[0], parts[1:]
             if rest[:1] == ["audio"]:
                 return self.audio("/".join(rest[1:]), {}, head=head)
+            m = re.fullmatch(r"chapters/(rec/[\w.-]+)\.json", "/".join(rest))
+            if m:
+                ch = chapters((store.get_json("topics.json", None) or {}).get(m[1] + ".mp3"))
+                if not ch:
+                    return self.send_text("not found", 404)
+                body = json.dumps({"version": "1.2.0", "chapters": [{"startTime": a, "title": b} for a, b in ch]}, ensure_ascii=False).encode()
+                return self.send_feed(body, "application/json+chapters", "private, max-age=86400", head)
             m = re.fullmatch(r"([\w-]+)\.xml", "/".join(rest))
             if not m:
                 return self.send_text("not found", 404)
@@ -404,11 +424,14 @@ def make_handler(store, auth, lan=None):
             recs = [mm for k, _ in store.list("rec/") if k.endswith(".json") and (mm := store.get_json(k, None))]
             cfg = store.get_json("config.json", {}) or {}
             named = next((s.get("name") for s in (cfg.get("shows") or []) + (cfg.get("timers") or []) if show_slug(s.get("id")) == m[1]), None)
-            body = build_feed(recs, f"{proto}://{host}", token, m[1], named).encode()
+            body = build_feed(recs, f"{proto}://{host}", token, m[1], named, store.get_json("topics.json", None)).encode()
+            self.send_feed(body, "application/rss+xml; charset=utf-8", "no-store", head)
+
+        def send_feed(self, body, ctype, cache, head):
             self.send_response(200)
-            self.send_header("Content-Type", "application/rss+xml; charset=utf-8")
+            self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cache-Control", cache)
             self.end_headers()
             if not head:
                 self.wfile.write(body)
