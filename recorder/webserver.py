@@ -13,6 +13,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
+from transcribe import text_key
+
 PUBLIC_DIR = Path(__file__).resolve().parent.parent / "web" / "public"
 STATIONS_FILE = Path(__file__).resolve().parent.parent / "web" / "stations.json"
 LIVE_STALE_S = 10 * 60
@@ -100,11 +102,13 @@ def normalize_config(body):
             "id": t["id"], "station": _s(t.get("station"), 40), "name": _s(t.get("name") or "Taimer", 80),
             "days": sorted({int(d) for d in t.get("days") or [] if str(d).isdigit() and 0 <= int(d) <= 6}),
             "start": t["start"], "end": t["end"], "keep": _keep(t.get("keep")), "enabled": t.get("enabled") is not False,
+            "transcribe": bool(t.get("transcribe")),
         })
     return {
         "shows": [{"id": _norm_id(s["id"]), "name": _s(s.get("name")),
                    "station": _s(s.get("station") or _norm_id(s["id"]).split(":")[0], 40),
-                   "reruns": bool(s.get("reruns")), "keep": _keep(s.get("keep"))} for s in body.get("shows") or []],
+                   "reruns": bool(s.get("reruns")), "keep": _keep(s.get("keep")),
+                   "transcribe": bool(s.get("transcribe"))} for s in body.get("shows") or []],
         "episodes": eps,
         "timers": timers,
         "audio": {"stereo": bool((body.get("audio") or {}).get("stereo"))},
@@ -257,6 +261,12 @@ def make_handler(store, auth, lan=None):
                         return self.send_json({"updated": data["updated"], "count": len(data["episodes"])})
                 if p == "/api/status" and method == "GET":
                     return self.send_json(store.get_json("status.json", None))
+                if p == "/api/transcript" and method == "GET":
+                    key = (q.get("key") or [""])[0]
+                    if not re.fullmatch(r"rec/[\w.-]+\.mp3", key):
+                        return self.send_text("bad key", 400)
+                    data = store.get_json(text_key(key), None)
+                    return self.send_json(data) if data else self.send_text("not found", 404)
                 if p == "/api/recordings":
                     if method == "GET":
                         return self.api_recordings()
@@ -267,7 +277,7 @@ def make_handler(store, auth, lan=None):
                         self.set_locked(key, (q.get("locked") or ["1"])[0] == "1")
                         return self.send_json({"key": key, "locked": (q.get("locked") or ["1"])[0] == "1"})
                     if method == "DELETE":
-                        store.delete([key, key[:-4] + ".json"])
+                        store.delete([key, key[:-4] + ".json", text_key(key)])
                         self.set_locked(key, False)
                         self.send_response(204)
                         self.end_headers()
@@ -311,8 +321,10 @@ def make_handler(store, auth, lan=None):
             items.sort(key=lambda m: m["start"])
             items.sort(key=lambda m: tallinn_day(m["start"]), reverse=True)
             locked = set((store.get_json("locked.json", None) or {}).get("keys", []))
+            topics = store.get_json("topics.json", None) or {}  # teemaplokid (kirjutab recorder/mcp_server.py)
             for m in items:
                 m["locked"] = m["key"] in locked
+                m["topics"] = topics.get(m["key"]) or []
             self.send_json(items)
 
         def set_locked(self, key, on):

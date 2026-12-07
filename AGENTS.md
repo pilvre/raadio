@@ -29,6 +29,8 @@ R2:                  arvuti = salvesti ──▶ Cloudflare R2 ◀── Cloudfl
 | `recorder/kuku_recorder.py` | põhiprotsess: loeb `config.json`, kava, salvestab (ffmpeg), laeb üles, koristab, kirjutab `status.json` ja `schedule.json` |
 | `recorder/storage.py` | salvestuskiht: `LocalStorage` (kaust) või `R2Storage` (S3 API) – sama liides |
 | `recorder/webserver.py` | kohaliku režiimi veebiserver; **sama API** mis `web/functions/` |
+| `recorder/transcribe.py` | transkriptsioon whisper.cpp serveriga (`whisper-server`) |
+| `recorder/mcp_server.py` | MCP-server kasutaja enda AI-agendile (`raadio mcp`, stdio): transkriptid, otsing, teemaplokid |
 | `recorder/raadio.py` | juhtkäsk `raadio` (status/start/stop/restart/log/url/test), Mac + Windows + Linux |
 | `recorder/install.sh`, `install.ps1`, `install-linux.sh` | paigaldus (venv, seaded, taustateenus) |
 | `Dockerfile`, `docker-compose.yml`, `recorder/docker-entrypoint.sh` | NAS / Docker (`RAADIO_DOCKER=1` konteineris) |
@@ -47,6 +49,8 @@ R2:                  arvuti = salvesti ──▶ Cloudflare R2 ◀── Cloudfl
 - `rec/<kuupäev>_<HHMM>_<jaam>_<saade>.mp3` + `.json` (metaandmed) – valmis salvestused.
 - `config.json` → `feed_token` – privaatse podcasti-feedi võti: `/feed/<võti>/koik.xml`, `/feed/<võti>/<saate-slug>.xml`, helifailid `/feed/<võti>/audio/rec/…`. Saate feedi aadress tuleb saate/taimeri id-st – kustutamine ja uuesti lisamine ei muuda seda (muutub ainult võtme vahetamisel). Võti asendab parooli ainult nende aadresside jaoks (`web/functions/feed/`, `recorder/webserver.py`). Soovita AntennaPodi / Apple Podcastsi; mitte serveripõhiseid rakendusi (Pocket Casts, Overcast), sest need lekitaksid võtme ja ei ulatu kohtvõrku.
 - „Salvesta kohe“ = `config.episodes` kirje id-ga `now:<jaam>:<ms>` (saade `now:<jaam>`, nt „Vikerraadio (otse)“); kirje eemaldamine lõpetab käimasoleva salvestuse (`Recorder.cancel`), salvestatu laaditakse üles.
+- `text/<sama nimi>.json` – transkript (`segments: [[sekund, tekst]]`), `GET /api/transcript?key=rec/….mp3`; salvestuse `.json`-is `transcript: true`. Kustub koos salvestusega. Sama isikliku kasutuse piir mis helil.
+- `topics.json` – teemaplokid `{"rec/….mp3": [[sekund, pealkiri, kokkuvõte]]}`; kirjutab ainult MCP `save_topics`, `/api/recordings` lisab need salvestuse `topics` väljale.
 - `live/…` – pooleli salvestus (uueneb iga 2 min, et seda saaks kuulata); kokkujooksmisel päästetakse sildiga „katkestatud“.
 
 ### Käitumine
@@ -54,6 +58,8 @@ R2:                  arvuti = salvesti ──▶ Cloudflare R2 ◀── Cloudfl
 - Salvestus algab 1 min varem, lõpeb 2 min hiljem; üle tunni pikad saated lõigatakse täistundide kaupa (30 s kattuvusega).
 - Saatepõhine kirjeldus lisandub kavasse sageli pärast eetrit: koristuse käigus uuendab salvesti viimase 7 päeva salvestuste `description` välja kavast (`description_updates`; sobitus saate id + algusaeg, taimeritel ei rakendu).
 - Kava kontroll iga 20 s; koristus pärast iga salvestust ja iga 30 min (saate `keep` või vaikimisi 14 päeva; 🔒 lukustatud jäävad alles).
+- Transkriptsioon (valikuline): saatel/taimeril `transcribe: true` → salvesti saadab valmis salvestused 10 min juppidena whisper-serverisse (`WHISPER_URL`; Macis vaikimisi `http://127.0.0.1:8091/v1/audio/transcriptions`, mujal väljas, `0` = väljas). Veebileht näitab valikut „Transkribeeri“ ainult siis, kui server vastab (`status.json` → `transcribe`). Serverit installer ei paigalda. Käivitus: `whisper-server -m <ggml-mudel> --host 127.0.0.1 --port 8091 -l et --inference-path /v1/audio/transcriptions -dtw large.v3.turbo -nfa -sow -ml 1000` (`brew install whisper.cpp`; mudel TalTechNLP/whisper-large-v3-turbo-et-verbatim-2604, `ggml/`). Otsing tekstidest käib brauseris.
+- Teemaplokid: kasutaja ühendab oma agendi (`raadio mcp` terminalis näitab seadistust) ja palub nt „tee viimasele Keskpäevatunnile teemaplokid“. `list_recordings` → `get_transcript` (kõik lehed) → `save_topics`; ajakoodid seotakse transkripti ridadega. Ära lisa MCP-le kustutamist, seadete muutmist ega avalikku (kaug-)ligipääsu. Transkript läheb kasutaja valitud AI-teenusesse.
 - Mono-liitmine `pan=mono|c0=0.45*c0+0.45*c1` (mitte `-ac 1` – see klipiks, sest vood on juba 0 dBFS). Stereo (`config.json` → `audio.stereo`, 128 kbps) kasutab `-ac 2`; seade loetakse iga salvestuse alguses.
 
 ## Paigaldus
@@ -85,6 +91,7 @@ raadio log             logi reaalajas
 raadio url             kohaliku veebilehe aadress
 raadio test 30 vikerraadio   30 s testsalvestus
 raadio update          uuenda
+raadio mcp             AI-agendi ühendamine (transkriptid, teemaplokid)
 raadio parool          kasutajanimi + uus parool / parooli eemaldamine (kohalik veebileht)
 ```
 

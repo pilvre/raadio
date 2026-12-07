@@ -121,6 +121,7 @@ Ilma `AUTH_USER`/`AUTH_PASS` saladusteta ei lase leht kedagi sisse.
 | `raadio url` | veebilehe aadress |
 | `raadio test [sek] [jaam]` | testsalvestus, nt `raadio test 30 vikerraadio` |
 | `raadio update` | uuenda uusimale versioonile (seaded ja salvestused jäävad alles) |
+| `raadio mcp` | näita, kuidas ühendada oma AI-agent (Claude, Cursor, Codex), mis loeb transkripte ja teeb saadetele teemaplokid; vajab transkripte (vt AGENTS.md) |
 | `raadio parool` | näita kasutajanime, sea uus parool või eemalda see (ununenud parool) |
 
 **Uuendused.** Salvesti kontrollib kord 12 tunni jooksul faili `https://raadio.mastering.ee/version.json` (muid andmeid ei saadeta). Kui on uuem versioon, näitavad seda veebileht („⬆ Uuendus saadaval“) ja `raadio`. Uuenda käsuga `raadio update` – see hoiatab, kui salvestus parasjagu käib. Kontrolli saab välja lülitada: `UPDATE_CHECK=0` seadete failis. **Cloudflare'i (R2) variandis** tuleb veebileht sinu GitHubi koopiast – uuenda seda GitHubis: oma koopia → **Sync fork → Update branch** (leht näitab „⬆ Uuenda veebilehte“, kui salvesti on uuem).

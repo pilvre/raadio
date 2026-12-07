@@ -26,6 +26,7 @@ from pathlib import Path
 
 import certifi
 
+import transcribe
 from storage import make_storage
 
 STATIONS_FILE = Path(__file__).resolve().parent.parent / "web" / "stations.json"
@@ -485,6 +486,13 @@ class Recorder:
         self.update = None        # {"latest", "date", "notes"} kui uuem versioon on saadaval
         self.update_at = None
         self.salvage_lock = threading.Lock()
+        # transkriptsioon: Macis vaikimisi kohalik whisper-server, mujal ainult siis, kui WHISPER_URL on seatud ("0" = väljas)
+        url = env.get("WHISPER_URL") or (transcribe.DEFAULT_URL if sys.platform == "darwin" else "0")
+        self.whisper_url = None if url == "0" else url
+        self.whisper_ok = False
+        self.whisper_at = 0
+        self.transcribing = None  # pealkiri, mida parasjagu transkribeeritakse
+        self.text_fails = {}      # võti -> ebaõnnestunud katsed
         self.warned = set()  # juba logitud vigased kirjed (mitte iga 20 s järel uuesti)
         self.cancel = set()  # käimasolevad salvestused, mis kasutaja lõpetas („Salvesta kohe“ → „Lõpeta kohe“)
 
@@ -791,7 +799,7 @@ class Recorder:
 
             for m in doomed:
                 k = m["key"]
-                self.store.delete([k, k[:-4] + ".json"])
+                self.store.delete([k, k[:-4] + ".json", transcribe.text_key(k)])
                 self.meta_cache.pop(k[:-4] + ".json", None)
                 log(f"kustutatud {k}")
             # kustutatute järel, et ei tekitaks neile uut .json-i
@@ -805,6 +813,52 @@ class Recorder:
             log("koristuse viga:", e)
         finally:
             self.cleanup_lock.release()
+
+    # --- transkriptsioon --------------------------------------------------
+    def next_transcript(self):
+        """Uusim tekstita salvestus saatest/taimerist, millel on „Transkribeeri“ sees."""
+        marked = {norm_id(s["id"]) for s in self.config.get("shows", []) + self.config.get("timers", []) if s.get("transcribe")}
+        todo = [m for m in list(self.meta_cache.values()) if m and not m.get("transcript")
+                and norm_id(m.get("show_id")) in marked and self.text_fails.get(m["key"], 0) < 3]
+        return max(todo, key=lambda m: parse_ts(m["start"]), default=None)
+
+    def transcribe_loop(self):
+        """Üks salvestus korraga, eraldi lõimes – salvestamist ei sega."""
+        while True:
+            try:
+                if time.time() - self.whisper_at > 60:
+                    self.whisper_ok, self.whisper_at = transcribe.alive(self.whisper_url), time.time()
+                m = self.next_transcript() if self.whisper_ok else None
+                if m:
+                    self.transcribe_one(m)
+            except Exception as e:
+                log("transkriptsiooni viga:", e)
+            time.sleep(POLL_SECONDS)
+
+    def transcribe_one(self, m):
+        key, t0 = m["key"], time.time()
+        self.transcribing = m.get("title") or key
+        try:
+            with tempfile.TemporaryDirectory(prefix="kuku-") as tmp:
+                mp3 = Path(tmp) / "in.mp3"
+                self.store.get_file(key, mp3)
+                segments = transcribe.transcribe(self.whisper_url, mp3, FFMPEG, **NO_WINDOW)
+            with self.cleanup_lock:  # koristus ei tohi samal ajal sama salvestust kustutada ega .json-i kirjutada
+                meta = self.get_json(key[:-4] + ".json", None)
+                if not meta:
+                    return  # kustutati vahepeal
+                self.put_json(transcribe.text_key(key), {"key": key, "segments": segments})
+                meta["transcript"] = True
+                self.put_json(key[:-4] + ".json", meta)
+                self.meta_cache[key[:-4] + ".json"] = meta
+            log(f"TRANSKRIPT {key} ({len(segments)} lõiku, {time.time() - t0:.0f} s)")
+        except Exception as e:
+            self.whisper_at = 0  # kontrolli, kas server on alles elus
+            if transcribe.alive(self.whisper_url):  # serveri seiskumine ei ole salvestuse viga
+                self.text_fails[key] = self.text_fails.get(key, 0) + 1
+            log(f"transkriptsioon ebaõnnestus ({key}): {e}")
+        finally:
+            self.transcribing = None
 
     def warn_once(self, key, msg):
         if key not in self.warned:
@@ -878,6 +932,8 @@ class Recorder:
             "version_date": version_info()[1],
             "docker": bool(os.environ.get("RAADIO_DOCKER")),  # veebileht (R2) võrdleb oma versiooniga → „uuenda veebilehte“
             "update": self.update,
+            "transcribe": self.whisper_ok,  # veebileht näitab „Transkribeeri“ valikut
+            "transcribing": self.transcribing,
         })
 
     def start_web(self):
@@ -912,6 +968,8 @@ class Recorder:
         self.kill_orphans()
         log(f"salvesti käivitus ({self.store.kind}: {getattr(self.store, 'root', None) or getattr(self.store, 'bucket', '')})")
         self.start_web()
+        if self.whisper_url:
+            threading.Thread(target=self.transcribe_loop, daemon=True).start()
         while True:
             try:
                 self.tick()

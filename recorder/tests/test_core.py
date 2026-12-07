@@ -120,6 +120,60 @@ def test_strip_html_keeps_long_description():
     assert len(k.strip_html("<p>" + "a" * 1500 + "</p>")) == 1500
 
 
+def test_transcript_segments():
+    data = {"segments": [
+        {"text": " Tere.", "start": 0.68, "end": 29.06, "words": [{"t_dtw": 2888}]},  # muusika järel: DTW aeg
+        {"text": " Siin Kuku.", "start": 29.4, "end": 31, "words": [{"t_dtw": -1}]},
+        {"text": " Siin Kuku.", "start": 31, "end": 33},                              # kordus
+        {"text": " ", "start": 33, "end": 34}]}
+    assert k.transcribe.parse_segments(data, 600) == [[628.9, "Tere."], [629.4, "Siin Kuku."]]
+    assert k.transcribe.text_key("rec/a_b.mp3") == "text/a_b.json"
+
+
+def test_next_transcript_only_marked_shows():
+    r = k.Recorder.__new__(k.Recorder)
+    r.config = {"shows": [{"id": "kuku:1", "transcribe": True}, {"id": "kuku:2"}], "timers": []}
+    r.text_fails = {"rec/c.mp3": 3}
+    r.meta_cache = {n: {"key": f"rec/{n}.mp3", "show_id": s, "start": f"2026-12-0{d}T10:00:00+02:00", **x} for n, s, d, x in
+                    [("a", 1, 1, {}), ("b", "kuku:2", 5, {}), ("c", "kuku:1", 4, {}), ("d", "kuku:1", 3, {"transcript": True}), ("e", "kuku:1", 2, {})]}
+    assert r.next_transcript()["key"] == "rec/e.mp3"
+
+
+def test_mcp_topics_roundtrip():
+    import json
+    import tempfile
+    import mcp_server as mcp
+    from storage import LocalStorage
+    with tempfile.TemporaryDirectory() as tmp:
+        st = LocalStorage(tmp)
+        day = (datetime.now(timezone.utc) - timedelta(days=1)).replace(minute=0, second=0, microsecond=0)
+        for n in (1, 2):
+            a = (day + timedelta(hours=n)).isoformat()
+            st.put_json(f"rec/s{n}.json", {"key": f"rec/s{n}.mp3", "show_id": 7, "show": "Käsi", "title": "t", "station_name": "Kuku",
+                        "start": a, "end": (day + timedelta(hours=n + 1)).isoformat(), "episode_start": (day + timedelta(hours=1)).isoformat(),
+                        "episode_end": (day + timedelta(hours=3)).isoformat(), "part": n, "parts": 2, "duration": 3600, "transcript": True})
+            st.put_json(f"text/s{n}.json", {"segments": [[10.4, f"Õun {n}"], [1200.0, "pikk jutt " * 2000], [2400.0, "lõpp"]]})
+        st.put_json("topics.json", {"rec/kustutatud.mp3": []})
+        lib = mcp.Library(st)
+
+        def call(name, **args):
+            r = mcp.handle(lib, {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}})["result"]
+            return r["content"][0]["text"], r["isError"]
+        assert [e["id"] for e in json.loads(call("list_recordings", needs_topics=True, show="kasi")[0])] == ["s1"]
+        text, start, pages = "", "0:00", 0
+        while start:  # lehed katavad kõik read täpselt ühe korra
+            page = call("get_transcript", id="s1", start=start)[0]
+            text, pages = text + page, pages + 1
+            start = page.rsplit('start="', 1)[1].rstrip('"') if "MORE:" in page else None
+        assert pages > 1 and text.count("[1:00:10] Õun 2") == 1 and text.count("lõpp") == 2
+        assert "[1:00:10]" in call("search_transcripts", query="oun 2")[0]
+        assert call("save_topics", id="s1", topics=[{"time": "3:30:00", "title": "x"}])[1]  # väljamõeldud aeg
+        assert not call("save_topics", id="s1", topics=[{"time": "1:00:12", "title": "Teine"}, {"time": "0:10", "title": "Esimene"}])[1]
+        assert st.get_json("topics.json") == {"rec/s1.mp3": [[10.4, "Esimene", ""]], "rec/s2.mp3": [[10.4, "Teine", ""]]}
+        assert call("list_recordings", needs_topics=True)[0] == "No matching recordings."
+        assert mcp.handle(lib, {"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
+
+
 def test_update_only_when_newer():
     assert k.is_newer("b", "2026-10-12T20:00:00+03:00", "a", "2026-10-12T19:00:00+03:00")
     assert not k.is_newer("b", "2026-10-12T17:50:56+03:00", "a", "2026-10-12T20:10:00+03:00")  # leht veel vana

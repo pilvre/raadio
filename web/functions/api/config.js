@@ -26,7 +26,7 @@ export async function onRequestPut({ env, request }) {
   const config = {
     shows: (body.shows || []).map((s) => ({
       id: normId(s.id), name: str(s.name), station: str(s.station || normId(s.id).split(":")[0], 40),
-      reruns: !!s.reruns, keep: keepOf(s.keep),
+      reruns: !!s.reruns, keep: keepOf(s.keep), transcribe: !!s.transcribe,
     })),
     // möödunud episoodid koristatakse ära
     episodes: (body.episodes || [])
@@ -46,7 +46,7 @@ export async function onRequestPut({ env, request }) {
       .map((t) => ({
         id: t.id, station: str(t.station, 40), name: str(t.name || "Taimer", 80),
         days: [...new Set((t.days || []).map(Number).filter((d) => d >= 0 && d <= 6))].sort(),
-        start: t.start, end: t.end, keep: keepOf(t.keep), enabled: t.enabled !== false,
+        start: t.start, end: t.end, keep: keepOf(t.keep), enabled: t.enabled !== false, transcribe: !!t.transcribe,
       })),
     audio: { stereo: !!body.audio?.stereo },
     feed_token: /^[\w-]{20,64}$/.test(body.feed_token || "") ? body.feed_token : undefined,

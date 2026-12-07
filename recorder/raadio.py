@@ -8,6 +8,7 @@
     raadio test [sekundid] [jaam]   testsalvestus
     raadio update     uuenda uusimale versioonile (seaded ja salvestused jäävad alles)
     raadio parool     näita kasutajanime, sea uus parool või eemalda see (kohalik veebileht)
+    raadio mcp        ühenda oma AI-agent (Claude, Cursor, Codex): transkriptid ja teemaplokid
 """
 
 import os
@@ -295,6 +296,26 @@ def password():
     restart()
 
 
+def mcp():
+    """Agent käivitab selle ise (stdio); terminalis näitame, kuidas ühendada."""
+    if not sys.stdin.isatty():
+        import mcp_server
+        return mcp_server.serve(make_storage(env()))
+    import json
+    if DOCKER:
+        cmd, args = "docker", ["exec", "-i", "raadiosalvesti", "raadio", "mcp"]
+    else:
+        cmd, args = sys.executable, [str(HERE / "raadio.py"), "mcp"]
+    quoted = " ".join(f'"{a}"' if " " in a else a for a in [cmd, *args])
+    print("Ühenda oma AI-agent Raadiosalvestiga. Agent peab töötama samas arvutis.\n")
+    print(f"Claude Code:\n  claude mcp add -s user raadiosalvesti -- {quoted}\n")
+    print(f"Codex:\n  codex mcp add raadiosalvesti -- {quoted}\n")
+    print("Claude'i töölauarakendus (Settings → Developer → Edit Config) või Cursor (~/.cursor/mcp.json):")
+    print(json.dumps({"mcpServers": {"raadiosalvesti": {"command": cmd, "args": args}}}, ensure_ascii=False, indent=2))
+    print("\nSiis ütle agendile nt: „Tee viimasele Keskpäevatunnile teemaplokid.“")
+    print("NB: agent saadab loetud transkriptid oma AI-teenusesse. Teemad on isiklikuks kasutuseks nagu salvestusedki.")
+
+
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else "status"
     if DOCKER and cmd in ("start", "stop", "restart", "update", "log"):
@@ -319,6 +340,8 @@ def main(argv):
             password()
         except (KeyboardInterrupt, EOFError):
             print("\nKatkestatud – midagi ei muudetud.")
+    elif cmd == "mcp":
+        mcp()
     elif cmd == "update":
         update()
     elif cmd == "test":

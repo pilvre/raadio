@@ -14,7 +14,8 @@ export async function onRequestGet({ env }) {
   const day = (iso) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Tallinn" });
   items.sort((a, b) => day(b.start).localeCompare(day(a.start)) || a.start.localeCompare(b.start));
   const locked = new Set(await lockedKeys(env));
-  for (const r of items) r.locked = locked.has(r.key);
+  const topics = (await (await env.KUKU.get("topics.json"))?.json()) || {}; // teemaplokid (kirjutab recorder/mcp_server.py)
+  for (const r of items) Object.assign(r, { locked: locked.has(r.key), topics: topics[r.key] || [] });
   return Response.json(items, { headers: { "cache-control": "no-store" } });
 }
 
@@ -40,7 +41,7 @@ export async function onRequestPut({ env, request }) {
 export async function onRequestDelete({ env, request }) {
   const key = new URL(request.url).searchParams.get("key") || "";
   if (!/^rec\/[\w.-]+\.mp3$/.test(key)) return new Response("bad key", { status: 400 });
-  await env.KUKU.delete([key, key.replace(/\.mp3$/, ".json")]);
+  await env.KUKU.delete([key, key.replace(/\.mp3$/, ".json"), key.replace(/^rec\/(.+)\.mp3$/, "text/$1.json")]);
   await setLocked(env, key, false);
   return new Response(null, { status: 204 });
 }

@@ -81,6 +81,11 @@
   .row .sub { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row .desc { font-size: 13px; color: var(--muted); margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
   .row .desc.open { display: block; }
+  .hit { font-size: 13px; padding: 4px 0; cursor: pointer; }
+  .hit b { color: var(--accent); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .hit i { color: var(--muted); font-style: normal; display: block; }
+  .topics summary { font-size: 13px; font-weight: 600; padding: 4px 0; cursor: pointer; }
+  #sheet .txt { overflow-y: auto; max-height: 60vh; } #sheet .txt .hit { font-size: 15px; }
   .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px;
     background: var(--line); color: var(--muted); margin-left: 6px; vertical-align: 1px; }
   .tag.live { background: var(--accent); color: #fff; }
@@ -369,8 +374,14 @@ const willRecord = (ep) => config.episodes.some((e) => e.id === ep.id) ||
 
 const KEEP_OPTS = [[null, "14 päeva"], [1, "1 viimane"], [2, "2 viimast"], [3, "3 viimast"], [5, "5 viimast"], [10, "10 viimast"], [20, "20 viimast"]];
 const keepSelect = (s) => `<label class="sw">Hoia alles
-  <select class="keep" data-keep="${s.id}">${KEEP_OPTS.map(([v, t]) => `<option value="${v ?? ""}" ${(s.keep ?? null) === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
+  <select class="keep" data-keep="${s.id}">${KEEP_OPTS.map(([v, t]) => `<option value="${v ?? ""}" ${(s.keep ?? null) === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>${
+  // ainult siis, kui salvesti leidis whisper-serveri; mudel on eestikeelne (Raadio 4 on venekeelne)
+  (status?.transcribe || s.transcribe) && s.station !== "raadio4" ? `<label class="sw"><input type="checkbox" data-trans="${s.id}" ${s.transcribe ? "checked" : ""}> Transkribeeri</label>` : ""}`;
 function bindKeep(root, after) {
+  root.querySelectorAll("[data-trans]").forEach((el) => el.onchange = async () => {
+    keepTarget(el.dataset.trans).transcribe = el.checked;
+    await saveConfig(); after?.(); toast(el.checked ? "Salvestused saavad teksti, ka olemasolevad" : "Uusi transkripte ei tehta");
+  });
   root.querySelectorAll("[data-keep]").forEach((el) => el.onchange = async () => {
     keepTarget(el.dataset.keep).keep = el.value ? +el.value : null;
     await saveConfig(); after?.();
@@ -550,6 +561,7 @@ async function removeFromPhone(key) {
 const fileName = (r) => `${r.show} ${dayKey(r.start)} ${fmtTime(r.start).replace(":", ".")}${r.parts > 1 ? ` osa ${r.part}` : ""}.mp3`;
 
 const ICON = {
+  text: '<svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>',
   mp3: '<svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>',
   phone: '<svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>',
   del: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/></svg>',
@@ -607,6 +619,40 @@ function openRecNow(sid) {
   $("#sheet").classList.add("open");
 }
 
+// --- transkriptid (text/*.json; salvesti teeb whisper-serveriga) ---
+const texts = new Map();  // salvestuse võti -> [[sekund, tekst, otsingukuju]]
+async function loadText(key) {
+  if (!texts.has(key)) texts.set(key, (await api("/api/transcript?key=" + encodeURIComponent(key))).segments.map(([t, s]) => [t, s, fold(s)]));
+  return texts.get(key);
+}
+// otsingu jaoks: lae puuduvad tekstid, 4 korraga
+let textsLoading = null;
+const loadAllTexts = () => (textsLoading ||= (async () => {
+  const todo = recordings.filter((r) => r.transcript && !texts.has(r.key));
+  await Promise.all([0, 1, 2, 3].map(async () => { for (let r; (r = todo.shift());) await loadText(r.key).catch(console.error); }));
+})().finally(() => (textsLoading = null)));
+const hitRow = ([t, s]) => `<div class="hit" data-t="${t}"><b>${dur(t)}</b>${esc(s)}</div>`;
+// teemaplokid [[sekund, pealkiri, kokkuvõte]] – kirjutab kasutaja AI-agent (raadio mcp)
+const topicsOpen = new Set();
+const topicList = (r) => !r.topics?.length ? "" : `<details class="topics" data-topics="${esc(r.key)}" ${topicsOpen.has(r.key) ? "open" : ""}><summary>Teemad (${r.topics.length})</summary>${
+  r.topics.map(([t, s, sum]) => `<div class="hit" data-t="${t}"><b>${dur(t)}</b>${esc(s)}${sum ? `<i>${esc(sum)}</i>` : ""}</div>`).join("")}</details>`;
+function playAt(r, t) {
+  if (!navigator.onLine && !offline.has(r.key)) return toast("Pole telefoni laaditud");
+  if (current?.key === r.key && audio.readyState) { audio.currentTime = t; audio.play(); } else play(r, t);
+}
+async function openText(r) {
+  let segs;
+  try { segs = await loadText(r.key); } catch (e) { console.error(e); return toast("Teksti laadimine ebaõnnestus"); }
+  const p = $("#sheetPanel");
+  p.innerHTML = `<h3>${esc(r.title)}</h3><p>Automaatne transkript, võib sisaldada vigu. Klõps real mängib sellest kohast.</p>
+    <div class="txt">${segs.map(hitRow).join("") || "Kõnet ei leitud."}</div><button class="btn ghost" id="sClose">Sulge</button>`;
+  const close = () => $("#sheet").classList.remove("open");
+  $("#sClose").onclick = close;
+  $("#sheet").onclick = (e) => { if (e.target.id === "sheet") close(); };
+  p.querySelectorAll("[data-t]").forEach((el) => el.onclick = () => playAt(r, +el.dataset.t));
+  $("#sheet").classList.add("open");
+}
+
 // --- salvestused ---
 let recQuery = "";
 const descOpen = new Set();  // lahti klõpsatud kirjeldused (salvestuse võti)
@@ -631,12 +677,13 @@ function renderRec(main) {
     if (d !== lastDay) { html += `<h2 data-day="${d}">${dayLabel(d)} · ${new Date(d + "T12:00:00").toLocaleDateString("et-EE")}</h2>`; lastDay = d; }
     const p = pos[r.key], prog = !r.live && p && r.duration ? ` · kuulatud ${Math.round(p / r.duration * 100)}%` : "";
     const unavail = isOffline && !offline.has(r.key);
-    const words = [r.show, r.title, r.station_name, r.description, dayLabel(d), new Date(d + "T12:00:00").toLocaleDateString("et-EE"), r.locked ? "lukus lukustatud" : ""].join(" ");
+    const words = [r.show, r.title, r.station_name, r.description, ...(r.topics || []).flatMap((x) => x.slice(1)), dayLabel(d), new Date(d + "T12:00:00").toLocaleDateString("et-EE"), r.locked ? "lukus lukustatud" : ""].join(" ");
     html += `<div class="row ${unavail ? "unavail" : ""}" data-key="${esc(r.key)}" data-day="${d}" data-q="${esc(fold(words))}">
       ${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy">` : ""}
       <span class="body"><div class="name">${esc(r.show)}${r.live ? '<span class="tag live">salvestamisel</span>' : ""}${r.incomplete ? '<span class="tag">katkestatud</span>' : ""}${downloading[r.key] != null ? `<span class="tag dl dlp">laadin ${downloading[r.key]}%</span>` : ""}${r.rerun ? '<span class="tag">kordus</span>' : ""}</div>
-      <div class="sub">${esc(r.station_name || "Raadio Kuku")} · ${fmtTime(r.start)}–${fmtTime(r.end)}${r.parts > 1 ? ` · osa ${r.part}/${r.parts}` : ""} · ${r.live ? "seni " : ""}${dur(r.duration)}${prog} · ${Math.round(r.size / 1048576)} MB</div>${showDesc ? `<div class="desc ${descOpen.has(r.key) ? "open" : ""}" data-desc="${esc(r.key)}">${esc(r.description)}</div>` : ""}</span>
+      <div class="sub">${esc(r.station_name || "Raadio Kuku")} · ${fmtTime(r.start)}–${fmtTime(r.end)}${r.parts > 1 ? ` · osa ${r.part}/${r.parts}` : ""} · ${r.live ? "seni " : ""}${dur(r.duration)}${prog} · ${Math.round(r.size / 1048576)} MB</div>${showDesc ? `<div class="desc ${descOpen.has(r.key) ? "open" : ""}" data-desc="${esc(r.key)}">${esc(r.description)}</div>` : ""}${topicList(r)}<div class="hits"></div></span>
       ${r.live ? "" : `<span class="acts">
+        ${r.transcript ? `<button class="ib" data-text="${esc(r.key)}" title="Saate tekst" aria-label="Saate tekst">${ICON.text}</button>` : ""}
         ${onServer(r) ? `<a class="ib" href="/audio/${esc(r.key)}?dl=${encodeURIComponent(fileName(r))}" download="${esc(fileName(r))}" title="Salvesta MP3 failina" aria-label="Salvesta MP3 failina">${ICON.mp3}</a>` : ""}
         ${OFFLINE_OK ? `<button class="ib ${offline.has(r.key) ? "on" : ""}" data-phone="${esc(r.key)}" title="${offline.has(r.key) ? "Telefonis – eemalda" : "Laadi telefoni (kuulamiseks ilma võrguta)"}" aria-label="Telefoni">${ICON.phone}</button>` : ""}
         ${onServer(r) ? `<button class="ib ${r.locked ? "on" : ""}" data-lock="${esc(r.key)}" title="${r.locked ? "Lukustatud – ei kustu automaatselt (klõps eemaldab luku)" : "Lukusta – ei kustu automaatselt"}" aria-label="Lukusta">${r.locked ? ICON.lock : ICON.unlock}</button>` : ""}
@@ -644,19 +691,28 @@ function renderRec(main) {
       </span>`}
     </div>`;
   }
-  main.innerHTML = `<input class="search" id="recQ" type="search" placeholder="Otsi salvestustest (saade, jaam, kuupäev)…" value="${esc(recQuery)}">
+  main.innerHTML = `<input class="search" id="recQ" type="search" placeholder="Otsi salvestustest ${all.some((r) => r.transcript) ? "(saade, jaam, kuupäev, jutt)" : "(saade, jaam, kuupäev)"}…" value="${esc(recQuery)}">
     <div class="list">${html}</div><div class="empty" id="recNone" hidden>Ei leidnud midagi.</div>${usageSection()}`;
   bindSecs(main);
   const applyQuery = () => {
     const words = fold(recQuery).split(/\s+/).filter(Boolean);
     let any = false;
-    main.querySelectorAll(".list [data-q]").forEach((el) => { el.hidden = !words.every((w) => el.dataset.q.includes(w)); any ||= !el.hidden; });
+    const inText = recQuery.trim().length > 2;
+    main.querySelectorAll(".list [data-q]").forEach((el) => {
+      const hits = inText ? (texts.get(el.dataset.key) || []).filter((s) => words.every((w) => s[2].includes(w))) : [];
+      $(".hits", el).innerHTML = hits.slice(0, 3).map(hitRow).join("") + (hits.length > 3 ? `<div class="sub">… ja veel ${hits.length - 3} kohta</div>` : "");
+      el.hidden = !hits.length && !words.every((w) => el.dataset.q.includes(w)); any ||= !el.hidden;
+    });
     main.querySelectorAll(".list h2[data-day]").forEach((h) => (h.hidden = !main.querySelector(`.list [data-q][data-day="${h.dataset.day}"]:not([hidden])`)));
     $("#recNone", main).hidden = any;
   };
   const q = $("#recQ", main);
-  q.oninput = () => { recQuery = q.value; applyQuery(); };
-  applyQuery();
+  const search = () => {
+    applyQuery();
+    if (recQuery.trim().length > 2 && recordings.some((r) => r.transcript && !texts.has(r.key))) loadAllTexts().then(applyQuery);
+  };
+  q.oninput = () => { recQuery = q.value; search(); };
+  search();
   const find = (k) => all.find((r) => r.key === k);
   main.querySelectorAll("[data-key]").forEach((el) => el.onclick = (e) => {
     if (e.target.closest(".acts")) return;
@@ -665,10 +721,14 @@ function renderRec(main) {
       dsc.classList.toggle("open") ? descOpen.add(dsc.dataset.desc) : descOpen.delete(dsc.dataset.desc);
       return;
     }
-    const r = find(el.dataset.key);
+    const r = find(el.dataset.key), hit = e.target.closest("[data-t]");
+    if (hit) return playAt(r, +hit.dataset.t);
+    if (e.target.closest("[data-topics]")) return;
     if (!navigator.onLine && !offline.has(r.key)) return toast("Pole telefoni laaditud");
     play(r);
   });
+  main.querySelectorAll("[data-topics]").forEach((d) => d.ontoggle = () => d.open ? topicsOpen.add(d.dataset.topics) : topicsOpen.delete(d.dataset.topics));
+  main.querySelectorAll("[data-text]").forEach((b) => b.onclick = () => openText(find(b.dataset.text)));
   main.querySelectorAll("[data-phone]").forEach((b) => b.onclick = () => {
     const r = find(b.dataset.phone);
     if (!offline.has(r.key)) return downloadToPhone(r);
