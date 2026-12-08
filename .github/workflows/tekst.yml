@@ -1,0 +1,112 @@
+name: Kõnetuvastus (Windows, Linux)
+
+# laeb 160 MB mudeli – ainult käsitsi või tekst-* harus
+on:
+  push:
+    branches: ["tekst-*"]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: choco install ffmpeg -y --no-progress
+      - name: Paigaldus
+        env:
+          RAADIO_SOURCE: ${{ github.workspace }}
+          RAADIO_NONINTERACTIVE: "1"
+          RAADIO_MODE: local
+          RAADIO_PASS: test
+          RAADIO_USER: raadio
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
+          ./site/install.ps1
+      - name: Ühiktestid
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA "Raadiosalvestaja\app\recorder"
+          $env:PYTHONUTF8 = "1"
+          & "$app\.venv\Scripts\python.exe" -m pip install -q tzdata  # testid eeldavad Tallinna ajavööndit
+          & "$app\.venv\Scripts\python.exe" "$app\tests\test_core.py"
+      - name: raadio tekst
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA "Raadiosalvestaja\app\recorder"
+          Get-CimInstance Win32_Processor | Format-List Name,NumberOfCores,NumberOfLogicalProcessors
+          & "$app\.venv\Scripts\python.exe" "$app\raadio.py" tekst
+          & "$app\.venv\Scripts\python.exe" "$app\raadio.py" tekst
+      - name: Tunneb kõne ära (Kennedy kõne, vaba kasutus), ka täpitähtedega kaustas
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA "Raadiosalvestaja\app\recorder"
+          $env:PYTHONUTF8 = "1"
+          curl.exe -sfLo "$env:TEMP\jfk.wav" https://raw.githubusercontent.com/ggml-org/whisper.cpp/b5907/samples/jfk.wav
+          $dir = New-Item -ItemType Directory "$env:TEMP\Jüri Õun"
+          Copy-Item "$env:LOCALAPPDATA\Raadiosalvestaja\tekst\*" $dir
+          Copy-Item "$env:TEMP\jfk.wav" $dir
+          $code = "import sys,pathlib; sys.path.insert(0, sys.argv[1]); import speech_lite as l; l.DIR = pathlib.Path(sys.argv[2]); t = l.transcribe(l.DIR / 'jfk.wav'); print(t); assert 'country' in t[0][1]"
+          & "$app\.venv\Scripts\python.exe" -c $code $app $dir.FullName
+          if ($LASTEXITCODE) { throw "kõnet ei tundnud" }
+      - name: Salvestus saab teksti
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA "Raadiosalvestaja\app\recorder"
+          $auth = @{ Authorization = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("raadio:test")) }
+          & "$app\.venv\Scripts\python.exe" "$app\raadio.py" test 60 vikerraadio
+          & "$app\.venv\Scripts\python.exe" "$app\raadio.py" restart  # test salvestas eraldi protsess – salvesti loeb nimekirja käivitudes
+          for ($i = 0; $i -lt 30; $i++) { try { Invoke-RestMethod http://localhost:8788/api/status -Headers $auth | Out-Null; break } catch { Start-Sleep 2 } }
+          $key = (Invoke-RestMethod http://localhost:8788/api/recordings -Headers $auth)[0].key
+          Invoke-RestMethod -Method Put "http://localhost:8788/api/recordings?key=$key&transcribe=1" -Headers $auth
+          $t = $null
+          for ($i = 0; $i -lt 120; $i++) {
+            try { $t = Invoke-RestMethod "http://localhost:8788/api/transcript?key=$key" -Headers $auth; break } catch { }
+            Start-Sleep 5
+          }
+          Get-Content (Join-Path $env:LOCALAPPDATA "Raadiosalvestaja\salvestaja.log") -Tail 15
+          if (-not $t) { throw "teksti ei tulnud" }  # öösel võib eetris olla ainult muusika
+          "ridu: $($t.segments.Count)"
+          Start-Sleep 60
+          $n = (Select-String "TRANSKRIPT" (Join-Path $env:LOCALAPPDATA "Raadiosalvestaja\salvestaja.log")).Count
+          if ($n -ne 1) { throw "sama salvestust tehti $n korda" }
+      - name: raadio tekst eemalda
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA "Raadiosalvestaja\app\recorder"
+          & "$app\.venv\Scripts\python.exe" "$app\raadio.py" tekst eemalda
+          if (Test-Path (Join-Path $env:LOCALAPPDATA "Raadiosalvestaja\tekst")) { throw "kaust jäi alles" }
+
+  linux:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    env:
+      RAADIO_SOURCE: ${{ github.workspace }}
+      RAADIO_NONINTERACTIVE: "1"
+      RAADIO_MODE: local
+      RAADIO_PASS: test
+      RAADIO_USER: raadio
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash site/linux
+      - name: raadio tekst
+        run: |
+          lscpu | grep -E "Model name|^CPU\(s\)"
+          ~/.local/bin/raadio tekst
+          curl -sfLo /tmp/jfk.wav https://raw.githubusercontent.com/ggml-org/whisper.cpp/b5907/samples/jfk.wav
+          cd ~/.local/share/raadiosalvestaja/tekst
+          ~/Raadiosalvestaja/recorder/.venv/bin/python ~/Raadiosalvestaja/recorder/speech_lite.py ffmpeg /tmp/jfk.wav | tee /dev/stderr | grep -q country
+      - name: Salvestus saab teksti
+        run: |
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          ~/.local/bin/raadio test 60 vikerraadio
+          ~/.local/bin/raadio restart
+          for i in $(seq 30); do curl -sf -u raadio:test http://localhost:8788/api/recordings -o r.json && break; sleep 2; done
+          key=$(python3 -c "import json;print(json.load(open('r.json'))[0]['key'])")
+          curl -sf -u raadio:test -X PUT "http://localhost:8788/api/recordings?key=$key&transcribe=1"
+          for i in $(seq 60); do curl -sf -u raadio:test "http://localhost:8788/api/transcript?key=$key" -o t.json && break; sleep 5; done
+          tail -8 ~/.local/state/raadiosalvestaja/salvesti.log
+          python3 -c "import json;s=json.load(open('t.json'))['segments'];print('ridu',len(s))"
+      - name: raadio tekst eemalda
+        run: ~/.local/bin/raadio tekst eemalda && test ! -e ~/.local/share/raadiosalvestaja/tekst

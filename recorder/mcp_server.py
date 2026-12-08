@@ -1,6 +1,6 @@
 """MCP-server kasutaja enda AI-agendile (stdio): transkriptid lugemiseks, teemaplokid tagasi kirjutamiseks.
 
-Käivitab agent ise: `raadio mcp`. Võrku midagi ei avata. Ainus kirjutav tööriist on save_topics (topics.json).
+Käivitab agent ise: `raadio mcp`. Võrku midagi ei avata. Ainus kirjutav tööriist on save_topics (topics.json ja ajalugu topics/<kuu>.json).
 Ilma MCP SDK-ta, et töötaks ka macOS-i Python 3.9-ga.
 """
 
@@ -100,8 +100,8 @@ class Library:
             out[parts[0]["key"][len("rec/"):-len(".mp3")]] = parts
         return out
 
-    def episode(self, eid):
-        parts = self.episodes().get(str(eid))
+    def episode(self, eid, episodes=None):
+        parts = (episodes or self.episodes()).get(str(eid))
         if not parts:
             raise ValueError(f"no such episode: {eid} (see list_recordings)")
         return parts
@@ -201,8 +201,21 @@ class Library:
             offset += p.get("duration") or 0
         return json.dumps(rows, ensure_ascii=False, indent=1) if rows else "No topics saved for this episode."
 
+    def log_topics(self, metas, topics):
+        """Teemade ajalugu topics/<aasta-kuu>.json – jääb alles ka siis, kui salvestus kustub (teemade link)."""
+        months = {}
+        for m in metas:
+            if m["key"] in topics:
+                entry = {k: m[k] for k in ("key", "show", "title", "station_name", "description", "start", "part", "parts") if m.get(k)}
+                months.setdefault(f"{parse_ts(m['start']).astimezone():%Y-%m}", {})[m["key"]] = {**entry, "topics": topics[m["key"]]}
+        for month, new in months.items():
+            old = self.store.get_json(f"topics/{month}.json", None) or {}
+            if {**old, **new} != old:
+                self.store.put_json(f"topics/{month}.json", {**old, **new})
+
     def save_topics(self, id, topics):
-        parts = self.episode(id)
+        episodes = self.episodes()
+        parts = self.episode(id, episodes)
         lines = self.lines(parts)
         if not lines:
             raise ValueError("this episode has no transcript")
@@ -222,6 +235,7 @@ class Library:
         data = {k: v for k, v in self.topics().items() if k in alive}
         data.update({k: [v[t] for t in sorted(v)] for k, v in new.items()})
         self.store.put_json("topics.json", data)
+        self.log_topics([p for ps in episodes.values() for p in ps], data)
         return f"Saved {sum(len(v) for v in new.values())} topics."
 
 

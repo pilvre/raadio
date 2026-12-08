@@ -26,6 +26,7 @@ from pathlib import Path
 
 import certifi
 
+import speech_lite
 import transcribe
 from storage import make_storage
 
@@ -486,7 +487,8 @@ class Recorder:
         self.update = None        # {"latest", "date", "notes"} kui uuem versioon on saadaval
         self.update_at = None
         self.salvage_lock = threading.Lock()
-        # transkriptsioon: Macis vaikimisi kohalik whisper-server, mujal ainult siis, kui WHISPER_URL on seatud ("0" = väljas)
+        # transkriptsioon: WHISPER_URL ("0" = väljas); seadmata: Macis kohalik whisper-server, mujal speech_lite (kui `raadio tekst` on tehtud)
+        self.speech_lite = sys.platform != "darwin" and not env.get("WHISPER_URL")
         url = env.get("WHISPER_URL") or (transcribe.DEFAULT_URL if sys.platform == "darwin" else "0")
         self.whisper_url = None if url == "0" else url
         self.whisper_ok = False
@@ -826,12 +828,15 @@ class Recorder:
                 and (m["key"] in wanted or m.get("transcribe") or norm_id(m.get("show_id")) in marked) and self.text_fails.get(m["key"], 0) < 3]
         return max(todo, key=lambda m: (m["key"] in wanted, parse_ts(m["start"])), default=None)
 
+    def speech_alive(self):
+        return speech_lite.installed() if self.speech_lite else transcribe.alive(self.whisper_url)
+
     def transcribe_loop(self):
         """Üks salvestus korraga, eraldi lõimes – salvestamist ei sega."""
         while True:
             try:
                 if time.time() - self.whisper_at > 60:
-                    self.whisper_ok, self.whisper_at = transcribe.alive(self.whisper_url), time.time()
+                    self.whisper_ok, self.whisper_at = self.speech_alive(), time.time()
                 m = self.next_transcript() if self.whisper_ok else None
                 if m:
                     self.transcribe_one(m)
@@ -846,7 +851,8 @@ class Recorder:
             with tempfile.TemporaryDirectory(prefix="kuku-") as tmp:
                 mp3 = Path(tmp) / "in.mp3"
                 self.store.get_file(key, mp3)
-                segments = transcribe.transcribe(self.whisper_url, mp3, FFMPEG, **NO_WINDOW)
+                segments = (speech_lite.transcribe(mp3, FFMPEG) if self.speech_lite
+                            else transcribe.transcribe(self.whisper_url, mp3, FFMPEG, **NO_WINDOW))
             with self.cleanup_lock:  # koristus ei tohi samal ajal sama salvestust kustutada ega .json-i kirjutada
                 meta = self.get_json(key[:-4] + ".json", None)
                 if not meta:
@@ -859,7 +865,7 @@ class Recorder:
             log(f"TRANSKRIPT {key} ({len(segments)} lõiku, {time.time() - t0:.0f} s)")
         except Exception as e:
             self.whisper_at = 0  # kontrolli, kas server on alles elus
-            if transcribe.alive(self.whisper_url):  # serveri seiskumine ei ole salvestuse viga
+            if self.speech_alive():  # serveri seiskumine ei ole salvestuse viga
                 self.text_fails[key] = self.text_fails.get(key, 0) + 1
             log(f"transkriptsioon ebaõnnestus ({key}): {e}")
         finally:
@@ -932,6 +938,7 @@ class Recorder:
             "updated": now.isoformat(),
             "recording": recording,
             "next": upcoming[:5],
+            "planned": upcoming[:30],  # teemade link (web/functions/teemad)
             "last_error": self.last_error,
             "version": self.version,
             "version_date": version_info()[1],
@@ -975,7 +982,7 @@ class Recorder:
         self.kill_orphans()
         log(f"salvesti käivitus ({self.store.kind}: {getattr(self.store, 'root', None) or getattr(self.store, 'bucket', '')})")
         self.start_web()
-        if self.whisper_url:
+        if self.whisper_url or self.speech_lite:
             threading.Thread(target=self.transcribe_loop, daemon=True).start()
         while True:
             try:

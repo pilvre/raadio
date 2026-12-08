@@ -171,7 +171,7 @@ def test_mcp_topics_roundtrip():
                         "episode_end": (day + timedelta(hours=3)).isoformat(), "part": n, "parts": 2, "duration": 3600, "transcript": True})
             st.put_json(f"text/s{n}.json", {"segments": [[10.4, f"Õun {n}"], [1200.0, "pikk jutt " * 2000], [2400.0, "lõpp"]]})
         st.put_json("topics.json", {"rec/kustutatud.mp3": []})
-        lib = mcp.Library(st)
+        lib, s2 = mcp.Library(st), st.get_json("rec/s2.json")
 
         def call(name, **args):
             r = mcp.handle(lib, {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}})["result"]
@@ -187,6 +187,13 @@ def test_mcp_topics_roundtrip():
         assert call("save_topics", id="s1", topics=[{"time": "3:30:00", "title": "x"}])[1]  # väljamõeldud aeg
         assert not call("save_topics", id="s1", topics=[{"time": "1:00:12", "title": "Teine"}, {"time": "0:10", "title": "Esimene"}])[1]
         assert st.get_json("topics.json") == {"rec/s1.mp3": [[10.4, "Esimene", ""]], "rec/s2.mp3": [[10.4, "Teine", ""]]}
+        st.delete(["rec/s2.json"])  # salvestus kustus, teemade ajalugu jääb
+        call("save_topics", id="s1", topics=[{"time": "0:10", "title": "Esimene"}])
+        assert list(st.get_json("topics.json")) == ["rec/s1.mp3"]
+        log = {k: v for f, _ in st.list("topics/") for k, v in st.get_json(f).items()}
+        assert log["rec/s2.mp3"]["topics"] == [[10.4, "Teine", ""]] and log["rec/s2.mp3"]["show"] == "Käsi"
+        st.put_json("rec/s2.json", s2)
+        call("save_topics", id="s1", topics=[{"time": "1:00:12", "title": "Teine"}, {"time": "0:10", "title": "Esimene"}])
         old = json.loads(call("get_topics", id="s1")[0])
         assert [(x["time"], x["title"]) for x in old] == [("0:00:10", "Esimene"), ("1:00:10", "Teine")]
         before = st.get_json("topics.json")
@@ -239,6 +246,14 @@ def test_feed_chapters():
     assert a.find(".//item/description").text.endswith("\n\n00:00:00 Algus\n00:10:29 Piir & laht")
     urls = [f.find(f".//item/{tag}").get("url") for f in (a, b)]
     assert urls[0].startswith("http://x/feed/t/chapters/rec/a.json?v=") and urls[0] != urls[1]
+
+
+def test_speech_lite_lines():
+    from speech_lite import lines
+    toks = [" Te", "re", "!", " Kuku", " kell", " 10", ".", "5", " on", ".", " Aga"]
+    assert lines(toks, [1, 1.1, 1.2, 2, 3, 4, 4.1, 4.2, 5, 5.1, 9], 100.0) == [[101.0, "Tere!"], [102.0, "Kuku kell 10.5 on."], [109.0, "Aga"]]
+    assert [t for t, _ in lines([" a", " b", " c"], [0, 20, 31])] == [0.0, 31.0]  # punktita jutt ei veni lõputuks
+    assert lines([], []) == [] and lines(["."], [1]) == []
 
 
 def test_update_only_when_newer():

@@ -4,20 +4,12 @@
 // Ligipääs ainult salvestustele, mitte valikutele ega kustutamisele.
 import { serveAudio, listJson } from "../../lib/audio.js";
 import { buildFeed, chapters, showSlug } from "../../lib/feed.js";
-
-async function tokenOk(env, token) {
-  const cfg = await (await env.KUKU.get("config.json"))?.json();
-  const real = cfg?.feed_token;
-  if (!real || !token || real.length !== token.length) return false;
-  const enc = new TextEncoder();
-  const [a, b] = await Promise.all([real, token].map((s) => crypto.subtle.digest("SHA-256", enc.encode(s))));
-  return crypto.subtle.timingSafeEqual(a, b);
-}
+import { tokenOk } from "../../lib/token.js";
 
 export async function onRequest({ env, request, params }) {
   if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405 });
   const [token, ...rest] = [].concat(params.path || []);
-  if (!(await tokenOk(env, token))) return new Response("not found", { status: 404 });
+  if (!(await tokenOk(env, "feed_token", token))) return new Response("not found", { status: 404 });
   if (rest[0] === "audio") return serveAudio(env, request, rest.slice(1).join("/"));
   const topics = (await (await env.KUKU.get("topics.json"))?.json()) || {};
   const c = /^chapters\/(rec\/[\w.-]+)\.json$/.exec(rest.join("/"));

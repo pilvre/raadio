@@ -1,5 +1,7 @@
 """`raadio tekst`: kõnetuvastuse (whisper-server) paigaldus Apple Siliconiga Maci, et saated saaksid teksti.
 
+Windows ja Linux: speech_lite.py.
+
 Server kuulab ainult selles arvutis (127.0.0.1) – heli arvutist ei lahku.
 """
 
@@ -8,6 +10,7 @@ import os
 import plistlib
 import shutil
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -131,16 +134,21 @@ def remove():
           "whisper.cpp eemaldab: brew uninstall whisper.cpp")
 
 
-def main(action, env):
+def main(action, env, stream):
+    import speech_lite
+    lite = sys.platform != "darwin"
     url = env.get("WHISPER_URL")
     try:
         if action in ("eemalda", "remove"):
-            return remove()
+            return speech_lite.remove() if lite else remove()
         if action:
             return print("raadio tekst           paigalda kõnetuvastus\nraadio tekst eemalda   eemalda see")
-        if url and url not in ("0", DEFAULT_URL):
+        if url and url != "0" and (lite or url != DEFAULT_URL):
             return print(f"Seadetes on juba oma server (WHISPER_URL={url}).")
-        install()
+        if lite:
+            speech_lite.install(env.get("FFMPEG") or "ffmpeg", stream)
+        else:
+            install()
         if url == "0":
             print("NB: seadetes on WHISPER_URL=0 (väljas) – eemalda see rida ja käivita: raadio restart")
     except SetupError as e:

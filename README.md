@@ -118,25 +118,27 @@ Sinu enda AI-agent loeb saate teksti läbi ja jagab saate teemadeks. Teemad on k
 
 **Vaja on:** saate teksti – selle teeb sinu arvuti ise – ja AI-agenti samas arvutis.
 
-**1. Kõnetuvastus (üks kord):** käivita `raadio tekst`. Praegu Apple Siliconiga Macis (M1 või uuem): laeb 1,6 GB, pärast jääb kettale 0,9 GB ja server hoiab mälus umbes 1,2 GB. Heli arvutist ei lahku. Eemaldamine: `raadio tekst eemalda`. Mujal saab kasutada oma whisper-serverit (`WHISPER_URL`, vt [AGENTS.md](AGENTS.md)).
+**1. Kõnetuvastus (üks kord):** käivita `raadio tekst`. Apple Siliconiga Macis (M1 või uuem) laeb see täpsema mudeli: 1,6 GB, pärast jääb kettale 0,9 GB ja server hoiab mälus umbes 1,2 GB. Windowsis ja Linuxis (64-bitine) laeb väikese mudeli (umbes 180 MB), mis töötab tavalise protsessoriga; lõpus ütleb käsk, kui kaua tunnine saade sinu arvutis aega võtab. Heli arvutist ei lahku. Eemaldamine: `raadio tekst eemalda`. Mujal saab kasutada oma whisper-serverit (`WHISPER_URL`, vt [AGENTS.md](AGENTS.md)).
 
 **2. Agent (üks kord):**
 
 | Agent | |
 |---|---|
 | Claude'i rakendus (Mac, Windows) | käivita `raadio mcp claude`, sulge Claude täielikult ja ava uuesti |
-| ChatGPT rakendus (Mac, Windows), Codex | käivita `raadio mcp chatgpt`, sulge ChatGPT täielikult ja ava uuesti |
+| ChatGPT rakendus (Mac, Windows), Codex | käivita `raadio mcp chatgpt`, sulge ChatGPT täielikult ja ava uuesti. Küsi **Codexi** vestluses selles arvutis – tavaline Chat, pilv, veeb ja telefon kohalikku ühendust ei näe |
 | Claude Code, Cursor jt | `raadio mcp` näitab sinu arvuti jaoks valmis käsku |
 
 **Edaspidi:**
 
 1. Vali saatel „Transkribeeri“ – kavas, „Minu saadetes“ või üksiku salvestuse all. Tekst tekib pärast salvestust ise.
-2. Ütle agendile: **„Tee uutele saadetele teemad.“**
+2. Palu agendil teemad teha. Räägi vabas vormis nagu ikka AI-assistendiga, nt „tee uutele saadetele teemad“. Võib ka ajastada, nt Claude’is „tee iga päev kell 10.20 uutele hommikuraadio saadetele teemad“ (jäta pärast saate lõppu umbes 20 minutit; arvuti ja assistendi rakendus peavad töötama).
 3. Värskenda lehte või podcasti-feedi.
 
-Veel võid küsida: „Mis saates räägiti Rail Balticust?“, „Tee tänasest Digitunnist lühikokkuvõte“, „Paranda Sihiku teemades külalise nimi“. Kui agent oskab ülesandeid ajastada, lase tal teemad teha iga päev ise.
+Kindlaid käske pole. Küsida võid ka muud: „Mis saates räägiti Rail Balticust?“, „Tee tänasest Digitunnist lühikokkuvõte“, „Paranda Sihiku teemades külalise nimi“.
 
 Agent näeb ainult salvestuste nimekirja, tekste ja teemasid; kustutada ega seadeid muuta ta Raadiosalvesti kaudu ei saa. Loetud tekst läheb sinu valitud AI-teenusesse ja kulutab selle limiiti (tund juttu ≈ 50 000 tähemärki). Tekstid ja teemad on isiklikuks kasutuseks nagu salvestusedki.
+
+**Küsi teemade kohta ka veebiassistendilt (R2 režiim).** „Minu saated“ → **Teemad AI-assistendile** → „Loo teemade link“ → „Kopeeri juhis“ ja kleebi see assistendi (nt Muse) vestlusesse. Assistent peab oskama veebiaadresse avada. Ta saab lugeda, mis saated on salvestatud, millal ja mis teemadel, aga mitte heli, täistekste ega seadeid. Teemade ajalugu jääb alles ka siis, kui salvestus kustub. Link on salajane: ära jaga seda; võtit saab igal ajal vahetada.
 
 ## Taustateenuse juhtimine
 
@@ -148,7 +150,7 @@ Agent näeb ainult salvestuste nimekirja, tekste ja teemasid; kustutada ega sead
 | `raadio url` | veebilehe aadress |
 | `raadio test [sek] [jaam]` | testsalvestus, nt `raadio test 30 vikerraadio` |
 | `raadio update` | uuenda uusimale versioonile (seaded ja salvestused jäävad alles) |
-| `raadio tekst` | paigalda kõnetuvastus, et saated saaksid teksti (Apple Siliconiga Mac) |
+| `raadio tekst` | paigalda kõnetuvastus, et saated saaksid teksti (Apple Siliconiga Mac, Windows, Linux) |
 | `raadio mcp` | ühenda oma AI-agent, mis teeb saadetele teemad (vt [Teemad](#teemad-hüppa-otse-huvitava-jutu-juurde)) |
 | `raadio parool` | näita kasutajanime, sea uus parool või eemalda see (ununenud parool) |
 

@@ -31,6 +31,7 @@ R2:                  arvuti = salvesti ──▶ Cloudflare R2 ◀── Cloudfl
 | `recorder/webserver.py` | kohaliku režiimi veebiserver; **sama API** mis `web/functions/` |
 | `recorder/transcribe.py` | transkriptsioon whisper.cpp serveriga (`whisper-server`) |
 | `recorder/speech_setup.py` | `raadio tekst`: whisper-serveri paigaldus Macis |
+| `recorder/speech_lite.py` | `raadio tekst` Windowsis ja Linuxis: sherpa-onnx + TalTechi väike mudel, ilma serverita |
 | `recorder/mcp_server.py` | MCP-server kasutaja enda AI-agendile (`raadio mcp`, stdio): transkriptid, otsing, teemaplokid |
 | `recorder/raadio.py` | juhtkäsk `raadio` (status/start/stop/restart/log/url/test), Mac + Windows + Linux |
 | `recorder/install.sh`, `install.ps1`, `install-linux.sh` | paigaldus (venv, seaded, taustateenus) |
@@ -52,6 +53,8 @@ R2:                  arvuti = salvesti ──▶ Cloudflare R2 ◀── Cloudfl
 - „Salvesta kohe“ = `config.episodes` kirje id-ga `now:<jaam>:<ms>` (saade `now:<jaam>`, nt „Vikerraadio (otse)“); kirje eemaldamine lõpetab käimasoleva salvestuse (`Recorder.cancel`), salvestatu laaditakse üles.
 - `text/<sama nimi>.json` – transkript (`segments: [[sekund, tekst]]`), `GET /api/transcript?key=rec/….mp3`; salvestuse `.json`-is `transcript: true`. Kustub koos salvestusega. Sama isikliku kasutuse piir mis helil.
 - `topics.json` – teemaplokid `{"rec/….mp3": [[sekund, pealkiri, kokkuvõte]]}`; kirjutab ainult MCP `save_topics`, `/api/recordings` lisab need salvestuse `topics` väljale (nimekiri, pleieri teemariba). Podcasti-feedis: `podcast:chapters` (`/feed/<võti>/chapters/rec/….json`) ja ajakoodid episoodi kirjelduses; MP3-faile ei muudeta.
+- `topics/<aasta-kuu>.json` – teemade ajalugu (`{"rec/….mp3": {show, title, start, …, topics}}`); kirjutab MCP `save_topics`, jääb alles ka pärast salvestuse kustutamist.
+- `config.json` → `topics_token` – teemade link veebipõhisele AI-assistendile (nt Muse): `/teemad/<võti>`, `/teemad/<võti>/2026-12`, `/teemad/<võti>/2026-12-08` (`web/functions/teemad/`, `web/lib/topics.js`; ainult R2 režiimis). Lihttekst, ainult lugemine: saated, ajad, kirjeldused, teemad. Ära lisa sinna heli, transkripte, seadeid ega kirjutamist. Võti on saladus ja podcasti võtmest eraldi.
 - `live/…` – pooleli salvestus (uueneb iga 2 min, et seda saaks kuulata); kokkujooksmisel päästetakse sildiga „katkestatud“.
 
 ### Käitumine
@@ -59,8 +62,8 @@ R2:                  arvuti = salvesti ──▶ Cloudflare R2 ◀── Cloudfl
 - Salvestus algab 1 min varem, lõpeb 2 min hiljem; üle tunni pikad saated lõigatakse täistundide kaupa (30 s kattuvusega).
 - Saatepõhine kirjeldus lisandub kavasse sageli pärast eetrit: koristuse käigus uuendab salvesti viimase 7 päeva salvestuste `description` välja kavast (`description_updates`; sobitus saate id + algusaeg, taimeritel ei rakendu).
 - Kava kontroll iga 20 s; koristus pärast iga salvestust ja iga 30 min (saate `keep` või vaikimisi 14 päeva; 🔒 lukustatud jäävad alles).
-- Transkriptsioon (valikuline): „Transkribeeri“ üksiku salvestuse juures (`transcribe.json` → `{"keys": ["rec/….mp3"]}`; `PUT /api/recordings?key=…&transcribe=1|0`) või saatel/taimeril/üksikul episoodil `transcribe: true` → salvesti saadab valmis salvestused 10 min juppidena whisper-serverisse (`WHISPER_URL`; Macis vaikimisi `http://127.0.0.1:8091/v1/audio/transcriptions`, mujal väljas, `0` = väljas). Veebileht näitab valikut „Transkribeeri“ ainult siis, kui server vastab (`status.json` → `transcribe`). Serveri paigaldab `raadio tekst` (`speech_setup.py`; Apple Siliconiga Mac: brew `whisper.cpp` + TalTechi mudel 8-bitisena kaustas `~/Library/Application Support/Raadiosalvesti`, launchd `ee.raadiosalvestaja.whisper`, logi `~/Library/Logs/whisper-server.log`; `raadio tekst eemalda`). Käsitsi käivitus: `whisper-server -m <ggml-mudel> --host 127.0.0.1 --port 8091 -l et --inference-path /v1/audio/transcriptions -dtw large.v3.turbo -nfa -sow -ml 1000` (`brew install whisper.cpp`; mudel TalTechNLP/whisper-large-v3-turbo-et-verbatim-2604, `ggml/`). Otsing tekstidest käib brauseris. Muusika peale välja mõeldud read jäetakse välja (`avg_logprob` < −1,2; `transcribe.py`).
-- Teemaplokid: kasutaja ühendab oma agendi (`raadio mcp claude` / `raadio mcp chatgpt` lisab rakendusse – ChatGPT ja Codex: `~/.codex/config.toml`; `raadio mcp` terminalis näitab teiste seadistust) ja palub nt „tee viimasele Keskpäevatunnile teemaplokid“. `list_recordings` → `get_transcript` (kõik lehed) → `save_topics` (asendab kõik; parandamisel enne `get_topics`); ajakoodid seotakse transkripti ridadega. Ära lisa MCP-le kustutamist, seadete muutmist ega avalikku (kaug-)ligipääsu. Transkript läheb kasutaja valitud AI-teenusesse.
+- Transkriptsioon (valikuline): „Transkribeeri“ üksiku salvestuse juures (`transcribe.json` → `{"keys": ["rec/….mp3"]}`; `PUT /api/recordings?key=…&transcribe=1|0`) või saatel/taimeril/üksikul episoodil `transcribe: true` → salvesti saadab valmis salvestused 10 min juppidena whisper-serverisse (`WHISPER_URL`; Macis vaikimisi `http://127.0.0.1:8091/v1/audio/transcriptions`, `0` = väljas). Windowsis ja Linuxis ilma `WHISPER_URL`-ita: pärast `raadio tekst` teeb teksti `speech_lite.py` omaette protsessina (TalTechNLP/streaming-zipformer-large.et-en; mudel kaustas `%LOCALAPPDATA%\Raadiosalvestaja\tekst` või `~/.local/share/raadiosalvestaja/tekst`; Dockeris veel mitte). Veebileht näitab valikut „Transkribeeri“ ainult siis, kui server vastab (`status.json` → `transcribe`). Serveri paigaldab `raadio tekst` (`speech_setup.py`; Apple Siliconiga Mac: brew `whisper.cpp` + TalTechi mudel 8-bitisena kaustas `~/Library/Application Support/Raadiosalvesti`, launchd `ee.raadiosalvestaja.whisper`, logi `~/Library/Logs/whisper-server.log`; `raadio tekst eemalda`). Käsitsi käivitus: `whisper-server -m <ggml-mudel> --host 127.0.0.1 --port 8091 -l et --inference-path /v1/audio/transcriptions -dtw large.v3.turbo -nfa -sow -ml 1000` (`brew install whisper.cpp`; mudel TalTechNLP/whisper-large-v3-turbo-et-verbatim-2604, `ggml/`). Otsing tekstidest käib brauseris. Muusika peale välja mõeldud read jäetakse välja (`avg_logprob` < −1,2; `transcribe.py`).
+- Teemaplokid: kasutaja ühendab oma agendi (`raadio mcp claude` / `raadio mcp chatgpt` lisab rakendusse – ChatGPT ja Codex: `~/.codex/config.toml`, töötab Codexi kohalikus vestluses, mitte tavalises Chatis; `raadio mcp` terminalis näitab teiste seadistust) ja palub nt „tee viimasele Keskpäevatunnile teemaplokid“. `list_recordings` → `get_transcript` (kõik lehed) → `save_topics` (asendab kõik; parandamisel enne `get_topics`); ajakoodid seotakse transkripti ridadega. Ära lisa MCP-le kustutamist, seadete muutmist ega avalikku (kaug-)ligipääsu. Transkript läheb kasutaja valitud AI-teenusesse.
 - Mono-liitmine `pan=mono|c0=0.45*c0+0.45*c1` (mitte `-ac 1` – see klipiks, sest vood on juba 0 dBFS). Stereo (`config.json` → `audio.stereo`, 128 kbps) kasutab `-ac 2`; seade loetakse iga salvestuse alguses.
 
 ## Paigaldus
@@ -92,7 +95,7 @@ raadio log             logi reaalajas
 raadio url             kohaliku veebilehe aadress
 raadio test 30 vikerraadio   30 s testsalvestus
 raadio update          uuenda
-raadio tekst           kõnetuvastuse paigaldus (Apple Siliconiga Mac)
+raadio tekst           kõnetuvastuse paigaldus (Apple Siliconiga Mac, Windows, Linux)
 raadio mcp             AI-agendi ühendamine (transkriptid, teemaplokid)
 raadio parool          kasutajanimi + uus parool / parooli eemaldamine (kohalik veebileht)
 ```
@@ -129,4 +132,4 @@ cd web && npm install && printf 'AUTH_USER=t\nAUTH_PASS=t\nDEV_NO_AUTH=1\n' > .d
 RAADIO_CONF=/tmp/test.env recorder/.venv/bin/python recorder/kuku_recorder.py   # eraldi testkoopia (oma seaded/kaust/port)
 ```
 
-Hoia `recorder/webserver.py` ja `web/functions/` API-d sünkroonis – veebileht eeldab mõlemast sama vastust. CI (`.github/workflows/test.yml`) testib paigaldust Macis, Windowsis, Linuxis ja Dockeris.
+Hoia `recorder/webserver.py` ja `web/functions/` API-d sünkroonis (erand: `/teemad/` on ainult Pagesis) – veebileht eeldab mõlemast sama vastust. CI (`.github/workflows/test.yml`) testib paigaldust Macis, Windowsis, Linuxis ja Dockeris.

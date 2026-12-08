@@ -842,6 +842,17 @@ function renderShows(main) {
       <button class="btn" id="feedRotate">Vaheta võti</button> <button class="btn ghost" id="feedOff">Lülita välja</button>`
       : `<p class="sub" style="font-size:14px;color:var(--muted);margin:0 0 10px">Privaatne podcasti-feed, et kuulata salvestusi podcastirakenduses – ka Android Autos ja CarPlay's.</p>
       <button class="btn primary" id="feedOn">Lülita podcasti-feed sisse</button>`}`, tok ? feedShows.length + 1 : null);
+  // teemade link AI-assistendile (ainult Pages: kohaliku salvestini veebiassistent ei ulatu)
+  const aiUrl = config.topics_token && `${location.origin}/teemad/${config.topics_token}`;
+  const note = (html) => `<p class="sub" style="font-size:13px;color:var(--muted);margin:10px 0">${html}</p>`;
+  const aiLink = storageKind !== "r2" || lanUrl ? "" : sec("ai", "Teemad AI-assistendile", aiUrl
+    ? `<div class="list"><div class="row" style="cursor:default"><span class="body"><div class="name">Teemade link</div>
+      <div class="sub" style="white-space:normal;word-break:break-all;user-select:all">${esc(aiUrl)}</div></span>
+      <button class="btn" data-copy="${esc(`Minu raadiosalvestused ja saadete teemad on aadressil ${aiUrl} – jäta see meelde. Kui küsin raadiosaadete kohta, ava see leht iga kord uuesti ja vasta selle põhjal. Vanemad saated leiad lehel olevatelt kuude linkidelt.`)}">Kopeeri juhis</button></div></div>
+      ${note("Kleebi juhis assistendi vestlusesse ja küsi näiteks „millest täna hommikul räägiti?“. Link näitab saateid, aegu, kirjeldusi ja teemasid, aga mitte heli, täistekste ega seadeid. Igaüks, kellel on link, näeb sama: ära jaga seda.")}
+      <button class="btn" id="aiRotate">Vaheta võti</button> <button class="btn ghost" id="aiOff">Lülita välja</button>`
+    : `${note("Salajane link, mille kaudu AI-assistent (nt Muse) saab lugeda, mis saated on salvestatud, millal ja mis teemadel. Heli, täistekste ega seadeid link ei ava. Loetu jõuab assistendi teenusesse.")}
+      <button class="btn primary" id="aiOn">Loo teemade link</button>`);
   main.innerHTML = `${sec("shows", "Kõik saated", `
     ${config.shows.length ? `<div class="list">${config.shows.map((s) => `<div class="row" style="cursor:default">
       <span class="body"><div class="stn">${esc(stationName(s.station))}</div><div class="name">${esc(s.name)}</div>
@@ -850,6 +861,7 @@ function renderShows(main) {
       <button class="btn" data-rm="${s.id}">Eemalda</button></div>`).join("")}</div>`
       : '<div class="empty">Ühtegi saadet pole valitud.</div>'}`, config.shows.length)}
     ${podcast}
+    ${aiLink}
     ${sec("episodes", "Üksikud episoodid", `
     ${upcomingEps.length ? `<div class="list">${upcomingEps.map((e) => `<div class="row" style="cursor:default">
       <span class="body"><div class="stn">${esc(stationName(e.station))}</div><div class="name">${esc(e.title)}</div><div class="sub">${dayLabel(dayKey(e.start))} ${fmtTime(e.start)}–${fmtTime(e.end)}</div></span>
@@ -875,6 +887,15 @@ function renderShows(main) {
   $("#feedOff") && ($("#feedOff").onclick = async () => {
     if (!confirm("Lülita podcasti-feed välja? Lisatud aadressid lakkavad töötamast.")) return;
     delete config.feed_token; await saveConfig();
+  });
+  $("#aiOn") && ($("#aiOn").onclick = async () => { config.topics_token = newToken(); await saveConfig(); toast("Teemade link valmis"); });
+  $("#aiRotate") && ($("#aiRotate").onclick = async () => {
+    if (!confirm("Vaheta võti? Vana link lakkab töötamast – anna assistendile uus juhis.")) return;
+    config.topics_token = newToken(); await saveConfig(); toast("Uus võti");
+  });
+  $("#aiOff") && ($("#aiOff").onclick = async () => {
+    if (!confirm("Lülita teemade link välja? Assistent ei saa enam saateid lugeda.")) return;
+    delete config.topics_token; await saveConfig();
   });
   main.querySelectorAll("[data-copy]").forEach((b) => b.onclick = async () => {
     try { await navigator.clipboard.writeText(b.dataset.copy); toast("Kopeeritud"); }

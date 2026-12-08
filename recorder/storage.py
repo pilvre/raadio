@@ -131,7 +131,7 @@ class LocalStorage:
         base = self.path(prefix.rstrip("/")) if prefix else self.root
         if not base.exists():
             return []
-        return [(str(p.relative_to(self.root)), p.stat().st_size)
+        return [(p.relative_to(self.root).as_posix(), p.stat().st_size)
                 for p in sorted(base.rglob("*")) if p.is_file() and not p.name.startswith(".")]
 
     def exists(self, key):

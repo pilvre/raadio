@@ -311,6 +311,18 @@
       gap: 14px;
     }
 
+    .uus {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      padding: 3px 8px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .04em;
+    }
+
     .card {
       background: var(--surface);
       border: 1px solid var(--line);
@@ -759,12 +771,14 @@
           <p>Privaatne voog podcastirakendusse – salvestused laaditakse ise telefoni ja töötavad ka Android Autos ning
             CarPlay's.</p>
         </div>
-        <div class="card">
+        <div class="card" style="position:relative">
+          <span class="uus">UUS!</span>
           <div class="ico"><svg viewBox="0 0 24 24">
               <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
             </svg></div>
-          <h3>Hüppa teema juurde</h3>
-          <p>Sinu Claude või ChatGPT jagab saate teemadeks. Klõpsa ja kuula otse sealt – ka podcastirakenduses.
+          <h3>Saade tekstina ja teemadena</h3>
+          <p>Arvuti kirjutab jutu tekstiks (Mac, M1+), sinu Claude või ChatGPT teeb sellest teemad. Otsi jutust ja hüppa
+            õigesse kohta – ka podcastis.
             <a href="#teemad" onclick="document.getElementById('teemad').open = true">Kuidas?</a></p>
         </div>
         <div class="card">
@@ -947,16 +961,23 @@
       </details>
       <details id="teemad">
         <summary>Kuidas saated teemadeks jagada?</summary>
-        <p>Sinu arvuti kirjutab saate jutu tekstiks ja sinu enda AI-agent teeb sellest klõpsatavad teemad. Praegu
-          Apple Siliconiga Macis (M1 või uuem). Seadista üks kord Terminalis:</p>
+        <p>Sinu arvuti kirjutab saate jutu tekstiks ja sinu enda AI-assistent teeb sellest ajateljel klõpsatavad teemad. Töötab
+          Apple Siliconiga Macis (M1 või uuem), Windowsis ja Linuxis. Seadista üks kord Terminalis (Windowsis PowerShellis):</p>
         <ul style="color:var(--muted);font-size:15px;margin:0 0 12px;padding-left:20px">
           <li><code>raadio update</code> – kui salvesti on varem paigaldatud</li>
-          <li><code>raadio tekst</code> – paigaldab kõnetuvastuse (laeb 1,6 GB)</li>
-          <li><code>raadio mcp claude</code> või <code>raadio mcp chatgpt</code> – ühendab rakenduse; seejärel sulge see
-            täielikult ja ava uuesti</li>
+          <li><code>raadio tekst</code> – paigaldab kõnetuvastuse (Macis laeb 1,6 GB, mujal umbes 180 MB)</li>
+          <li><code>raadio mcp claude</code> või <code>raadio mcp chatgpt</code> – ühendab salvesti sinu
+            AI-assistendiga (Claude või Codex). Seejärel sulge rakendus täielikult ja ava uuesti. ChatGPT-s küsi <b>Codexi</b> vestluses, tavaline Chat ühendust ei näe</li>
         </ul>
-        <p>Edaspidi vali saatel „Transkribeeri“ ja ütle agendile: <b>„Tee uutele saadetele teemad.“</b> Värskenda lehte
-          või podcasti ja ongi olemas.</p>
+        <p>Saadete valimisel saad määrata, kas soovid transkriptsiooni („Transkribeeri“); seda saab valida ka hiljem
+          juba salvestatud saadetele. Transkriptsiooni teeb kõnetuvastusmudel sinu arvutis, töö kiirus sõltub arvuti
+          võimsusest.</p>
+        <p>Kui tekst on valmis, palu AI-assistendil teemad teha. Kindlaid käske pole,
+          räägi vabas vormis nagu ikka: „tee uutele saadetele teemad“, „millest tänases saates räägiti?“
+          või „mis saates oli juttu Rail Balticust?“. Värskenda lehte või podcasti ja teemad on olemas.</p>
+        <p>Teemad võib lasta teha ka ajastatult, nt Claude’is: „tee iga päev kell 10.20 uutele hommikuraadio saadetele
+          teemad“. Jäta pärast saate lõppu umbes 20 minutit, et tekst jõuaks valmis. Arvuti ja assistendi rakendus peavad
+          sel ajal töötama ning salvesti tööriistad olema assistendis lubatud.</p>
         <p>Heli arvutist ei lahku, aga saate tekst läheb sinu valitud AI-teenusesse ja kulutab selle limiiti. Tekstid ja
           teemad on isiklikuks kasutuseks nagu salvestusedki.</p>
       </details>
