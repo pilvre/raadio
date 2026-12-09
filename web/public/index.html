@@ -168,10 +168,10 @@
   <h1>Raadiosalvesti</h1>
   <div id="status"><span class="dot"></span>…</div>
   <nav>
-    <button data-tab="kava" class="on">Kava</button>
-    <button data-tab="timers">Taimerid</button>
-    <button data-tab="rec">Salvestused</button>
+    <button data-tab="rec" class="on">Salvestused</button>
     <button data-tab="shows">Minu saated</button>
+    <button data-tab="kava">Kava</button>
+    <button data-tab="timers">Taimerid</button>
   </nav>
 </header>
 <div id="offline">Võrguühendus puudub – kuulata saab telefoni laaditud salvestusi.</div>
@@ -218,7 +218,8 @@ const toast = (msg) => { const t = document.createElement("div"); t.className = 
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 
-let tab = "kava", config = { shows: [], episodes: [], timers: [] }, recordings = [], status = null;
+// ERR-i järjehoidjaga tulles kava, muidu salvestused
+let tab = location.hash === "#errimport" ? "kava" : "rec", recsLoaded = false, config = { shows: [], episodes: [], timers: [] }, recordings = [], status = null;
 let selectedDay = null, stations = [], schedules = {}, loading = {}, loadFailed = {}, storageKind = "r2", lanUrl = null;
 let selectedStation = store.get("station", "kuku");
 const stationById = (id) => stations.find((s) => s.id === id);
@@ -691,7 +692,7 @@ function renderRec(main) {
   const all = [...recordings, ...[...offline.values()].filter((m) => !recordings.some((r) => r.key === m.key))];
   const day = (iso) => dayKey(iso);
   all.sort((a, b) => day(b.start).localeCompare(day(a.start)) || a.start.localeCompare(b.start));
-  if (!all.length) { main.innerHTML = '<div class="empty">Salvestusi veel pole. Vali kavast saateid.</div>'; return; }
+  if (!all.length) { main.innerHTML = `<div class="empty">${recsLoaded ? "Salvestusi veel pole. Vali kavast saateid." : "Laen salvestusi…"}</div>`; return; }
   const isOffline = !navigator.onLine;
   const onServer = (r) => !isOffline && recordings.some((x) => x.key === r.key);
   const pos = store.get("pos", {});
@@ -1119,7 +1120,10 @@ document.addEventListener("keydown", (e) => {
 
 // --- käivitus ---
 document.querySelectorAll("nav button").forEach((b) => b.onclick = () => { tab = b.dataset.tab; render(); if (tab !== "kava") loadRecordings(); });
-async function loadRecordings() { try { recordings = await api("/api/recordings"); render(); } catch (e) { console.error(e); } }
+async function loadRecordings() {
+  try { recordings = await api("/api/recordings"); } catch (e) { console.error(e); }
+  recsLoaded = true; render();
+}
 // transkribeerimise olek muutus → uuenda vaadet (mitte siis, kui kasutaja parasjagu midagi sisestab)
 let transSeen = "";
 async function loadStatus() {
