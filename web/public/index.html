@@ -85,7 +85,9 @@
   .hit b { color: var(--accent); font-variant-numeric: tabular-nums; margin-right: 6px; }
   .hit i { color: var(--muted); font-style: normal; display: block; }
   .txtbtn { font: inherit; font-size: 13px; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 4px 0; cursor: pointer; }
-  .topics summary { font-size: 13px; font-weight: 600; padding: 4px 0; cursor: pointer; }
+  .topics summary { font-size: 13px; font-weight: 600; padding: 4px 0; cursor: pointer; color: var(--accent); }
+  .txtbtn[data-text] { color: var(--text); }
+  .topics summary .txtbtn { padding: 0; margin-left: 16px; }
   #sheet .txt { overflow-y: auto; max-height: 60vh; } #sheet .txt .hit { font-size: 15px; }
   .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px;
     background: var(--line); color: var(--muted); margin-left: 6px; vertical-align: 1px; }
@@ -662,7 +664,7 @@ const textState = (r) => {
   if (r.transcribe || keepTarget(normShowId(r.show_id))?.transcribe) return '<div class="sub">Transkribeerimise järjekorras</div>';
   return `<button class="txtbtn" data-want="${esc(r.key)}">Transkribeeri</button>`;
 };
-const topicList = (r) => !r.topics?.length ? "" : `<details class="topics" data-topics="${esc(r.key)}" ${topicsOpen.has(r.key) ? "open" : ""}><summary>Teemad (${r.topics.length})</summary>${
+const topicList = (r) => !r.topics?.length ? "" : `<details class="topics" data-topics="${esc(r.key)}" ${topicsOpen.has(r.key) ? "open" : ""}><summary>Teemad (${r.topics.length})${textState(r)}</summary>${
   r.topics.map(([t, s, sum]) => `<div class="hit" data-t="${t}"><b>${dur(t)}</b>${esc(s)}${sum ? `<i>${esc(sum)}</i>` : ""}</div>`).join("")}</details>`;
 function playAt(r, t) {
   if (!navigator.onLine && !offline.has(r.key)) return toast("Pole telefoni laaditud");
@@ -709,7 +711,7 @@ function renderRec(main) {
     html += `<div class="row ${unavail ? "unavail" : ""}" data-key="${esc(r.key)}" data-day="${d}" data-q="${esc(fold(words))}">
       ${r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy">` : ""}
       <span class="body"><div class="name">${esc(r.show)}${r.live ? '<span class="tag live">salvestamisel</span>' : ""}${r.incomplete ? '<span class="tag">katkestatud</span>' : ""}${downloading[r.key] != null ? `<span class="tag dl dlp">laadin ${downloading[r.key]}%</span>` : ""}${r.rerun ? '<span class="tag">kordus</span>' : ""}</div>
-      <div class="sub">${esc(r.station_name || "Raadio Kuku")} · ${fmtTime(r.start)}–${fmtTime(r.end)}${r.parts > 1 ? ` · osa ${r.part}/${r.parts}` : ""} · ${r.live ? "seni " : ""}${dur(r.duration)}${prog} · ${Math.round(r.size / 1048576)} MB</div>${showDesc ? `<div class="desc ${descOpen.has(r.key) ? "open" : ""}" data-desc="${esc(r.key)}">${esc(r.description)}</div>` : ""}${topicList(r)}${textState(r)}<div class="hits"></div></span>
+      <div class="sub">${esc(r.station_name || "Raadio Kuku")} · ${fmtTime(r.start)}–${fmtTime(r.end)}${r.parts > 1 ? ` · osa ${r.part}/${r.parts}` : ""} · ${r.live ? "seni " : ""}${dur(r.duration)}${prog} · ${Math.round(r.size / 1048576)} MB</div>${showDesc ? `<div class="desc ${descOpen.has(r.key) ? "open" : ""}" data-desc="${esc(r.key)}">${esc(r.description)}</div>` : ""}${r.topics?.length ? topicList(r) : textState(r)}<div class="hits"></div></span>
       ${r.live ? "" : `<span class="acts">
         ${onServer(r) ? `<a class="ib" href="/audio/${esc(r.key)}?dl=${encodeURIComponent(fileName(r))}" download="${esc(fileName(r))}" title="Salvesta MP3 failina" aria-label="Salvesta MP3 failina">${ICON.mp3}</a>` : ""}
         ${OFFLINE_OK ? `<button class="ib ${offline.has(r.key) ? "on" : ""}" data-phone="${esc(r.key)}" title="${offline.has(r.key) ? "Telefonis – eemalda" : "Laadi telefoni (kuulamiseks ilma võrguta)"}" aria-label="Telefoni">${ICON.phone}</button>` : ""}
@@ -755,7 +757,7 @@ function renderRec(main) {
     play(r);
   });
   main.querySelectorAll("[data-topics]").forEach((d) => d.ontoggle = () => d.open ? topicsOpen.add(d.dataset.topics) : topicsOpen.delete(d.dataset.topics));
-  main.querySelectorAll("[data-text]").forEach((b) => b.onclick = () => openText(find(b.dataset.text)));
+  main.querySelectorAll("[data-text]").forEach((b) => b.onclick = (e) => { e.preventDefault(); openText(find(b.dataset.text)); }); // teemade real: ära ava/sulge teemasid
   main.querySelectorAll("[data-phone]").forEach((b) => b.onclick = () => {
     const r = find(b.dataset.phone);
     if (!offline.has(r.key)) return downloadToPhone(r);
