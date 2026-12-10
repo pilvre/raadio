@@ -665,6 +665,8 @@
         word-break: break-all;
       }
     }
+    .uus.inline { position: static; vertical-align: 4px; margin-left: 6px; }
+    ol.steps .cmd { margin: 8px 0; padding: 8px 8px 8px 14px; } ol.steps .cmd code { background: none; padding: 0; }
     .modes[hidden] { display: none; }
     .cmd.multi { align-items: flex-start; }
     .cmd.multi code { white-space: pre !important; word-break: normal !important; overflow-x: auto; font-size: 13px; }
@@ -689,7 +691,7 @@
   <div class="wrap">
     <header class="top">
       <a class="brand" href="#"><i></i> Personaalne raadiosalvesti</a>
-      <nav><a href="#mida">Mis see on?</a><a href="#paigaldus">Paigaldus</a><a class="gh"
+      <nav><a href="#mida">Mis see on?</a><a href="#paigaldus">Paigaldus</a><a href="#teemad">Teemad</a><a class="gh"
           href="https://github.com/pilvre/raadio" target="_blank" rel="noopener">GitHub</a></nav>
     </header>
 
@@ -705,7 +707,7 @@
       <div class="phone" aria-hidden="true">
         <div class="bar"><span>9:41</span><span>● ● ●</span></div>
         <h4>Raadiosalvesti</h4>
-        <div class="chips"><span class="on">Kava</span><span>Taimerid</span><span>Salvestused</span></div>
+        <div class="chips"><span>Salvestused</span><span class="on">Kava</span><span>Taimerid</span></div>
         <div class="item"><span class="t">07:00</span>
           <div><b>Hommikuprogramm</b><small>07:00–10:00</small></div>
         </div>
@@ -777,9 +779,9 @@
               <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
             </svg></div>
           <h3>Saade tekstina ja teemadena</h3>
-          <p>Arvuti kirjutab jutu tekstiks (Mac, M1+), sinu Claude või ChatGPT teeb sellest teemad. Otsi jutust ja hüppa
+          <p>Arvuti kirjutab jutu tekstiks (Mac M1+, Windows, Linux), sinu Claude või ChatGPT teeb sellest teemad. Otsi jutust ja hüppa
             õigesse kohta – ka podcastis.
-            <a href="#teemad" onclick="document.getElementById('teemad').open = true">Kuidas?</a></p>
+            <a href="#teemad">Kuidas?</a></p>
         </div>
         <div class="card">
           <div class="ico"><svg viewBox="0 0 24 24">
@@ -860,7 +862,7 @@
           <div>Lisa leht telefoni avaekraanile (nt iPhone: Jaga → Lisa avaekraanile) – siis käitub see nagu äpp.</div>
         </li>
         <li>
-          <div>Veebiliideses on 4 sakki: <b>Kava</b>, <b>Taimerid</b>, <b>Salvestused</b> ja <b>Minu saated</b>. Vali
+          <div>Veebiliideses on 4 sakki: <b>Salvestused</b>, <b>Minu saated</b>, <b>Kava</b> ja <b>Taimerid</b>. Vali
             kavast
             saated või lisa taimer. (Salvesti olekut näed arvutis, kui kirjutad <span
               data-os-text="mac linux">Terminali</span><span data-os-text="win">PowerShelli</span> aknasse <code>raadio</code>
@@ -895,7 +897,7 @@
         </li>
         <li>
           <div>Ava telefoni või arvuti brauseris <code>http://&lt;NAS-i aadress&gt;:8788</code> ja logi sisse
-            kasutajanime ja parooliga. Edasi on kõik sama mis teistel: Kava, Taimerid, Salvestused, Minu saated,
+            kasutajanime ja parooliga. Edasi on kõik sama mis teistel: Salvestused, Minu saated, Kava, Taimerid,
             podcasti-voog.</div>
         </li>
         <li>
@@ -937,6 +939,42 @@
           </div>
         </li>
       </ol>
+      <div id="teemad" style="margin-top:44px">
+        <h2 style="font-size:24px">Saated tekstiks ja teemadeks <span class="uus inline">UUS!</span></h2>
+        <p class="sub" style="margin-bottom:20px">Soovi korral lisaks: arvuti kirjutab saate jutu tekstiks ja sinu enda AI-assistent
+          teeb sellest klõpsatavad teemad.</p>
+        <p data-os-only="docker">NAS-is ja Dockeris seda veel teha ei saa. Vaja on Apple Siliconiga Maci (M1 või uuem), Windowsi või Linuxi arvutit.</p>
+        <ol class="steps" data-os-text="mac win linux">
+          <li>
+            <div><b>Paigalda kõnetuvastus.</b> Kirjuta <span data-os-text="mac linux">Terminali</span><span
+                data-os-text="win">PowerShelli</span>:
+              <div class="cmd"><code>raadio tekst</code><button data-copy="raadio tekst">Kopeeri</button></div>
+              <span data-os-text="mac">Töötab Apple Siliconiga Macis (M1 või uuem), laeb 1,6 GB.</span><span
+                data-os-text="win linux">Laeb umbes 180 MB, graafikakaarti pole vaja.</span>
+              Kui salvesti on varem paigaldatud, tee enne <code>raadio update</code>.</div>
+          </li>
+          <li>
+            <div><b>Ühenda oma AI-assistent.</b>
+              <div class="cmd"><code>raadio mcp claude</code><button data-copy="raadio mcp claude">Kopeeri</button></div>
+              ChatGPT ja Codexi jaoks <code>raadio mcp chatgpt</code>. Seejärel sulge assistendi rakendus täielikult ja ava uuesti. ChatGPT-s küsi
+              <b>Codexi</b> vestluses, tavaline Chat ühendust ei näe.</div>
+          </li>
+          <li>
+            <div><b>Vali saatel „Transkribeeri“.</b> Seda saab teha saadet valides või hiljem juba salvestatud saate juures.
+              Tekst valmib sinu arvutis, kiirus sõltub arvuti võimsusest.</div>
+          </li>
+          <li>
+            <div><b>Palu assistendil teemad teha.</b> Räägi vabas vormis: „tee uutele saadetele teemad“ või „mis saates oli juttu Rail
+              Balticust?“. Värskenda lehte ja teemad on saate all klõpsatavad. Kui kuulad podcastina, tekivad need ka <b>AntennaPodi
+              peatükkideks</b>: vali peatükk ja hüppa otse huvitava jutu juurde.
+              <br><br>Teemad võib lasta teha ka ajastatult, nt Claude’is: „tee iga päev kell 10.20 uutele hommikuraadio saadetele
+              teemad“. Jäta pärast saate lõppu umbes 20 minutit, et tekst jõuaks valmis. Arvuti ja assistendi rakendus peavad sel ajal
+              töötama ning salvesti tööriistad olema assistendis lubatud.</div>
+          </li>
+        </ol>
+        <p class="hint" data-os-text="mac win linux">Kõnetuvastus töötab sinu arvutis, aga teemade tegemisel läheb saate tekst sinu valitud AI-teenusesse ja kulutab selle
+          limiiti. Tekstid ja teemad on isiklikuks kasutuseks nagu salvestusedki.</p>
+      </div>
     </div>
   </section>
 
@@ -958,28 +996,6 @@
         </ul>
         <p>Üks reegel: <b>ära kirjuta paroole ega Cloudflare'i võtmeid chatti</b> – need sisestad ise, kui installer
           küsib. Hea agent teab seda niikuinii.</p>
-      </details>
-      <details id="teemad">
-        <summary>Kuidas saated teemadeks jagada?</summary>
-        <p>Sinu arvuti kirjutab saate jutu tekstiks ja sinu enda AI-assistent teeb sellest ajateljel klõpsatavad teemad. Töötab
-          Apple Siliconiga Macis (M1 või uuem), Windowsis ja Linuxis. Seadista üks kord Terminalis (Windowsis PowerShellis):</p>
-        <ul style="color:var(--muted);font-size:15px;margin:0 0 12px;padding-left:20px">
-          <li><code>raadio update</code> – kui salvesti on varem paigaldatud</li>
-          <li><code>raadio tekst</code> – paigaldab kõnetuvastuse (Macis laeb 1,6 GB, mujal umbes 180 MB)</li>
-          <li><code>raadio mcp claude</code> või <code>raadio mcp chatgpt</code> – ühendab salvesti sinu
-            AI-assistendiga (Claude või Codex). Seejärel sulge rakendus täielikult ja ava uuesti. ChatGPT-s küsi <b>Codexi</b> vestluses, tavaline Chat ühendust ei näe</li>
-        </ul>
-        <p>Saadete valimisel saad määrata, kas soovid transkriptsiooni („Transkribeeri“); seda saab valida ka hiljem
-          juba salvestatud saadetele. Transkriptsiooni teeb kõnetuvastusmudel sinu arvutis, töö kiirus sõltub arvuti
-          võimsusest.</p>
-        <p>Kui tekst on valmis, palu AI-assistendil teemad teha. Kindlaid käske pole,
-          räägi vabas vormis nagu ikka: „tee uutele saadetele teemad“, „millest tänases saates räägiti?“
-          või „mis saates oli juttu Rail Balticust?“. Värskenda lehte või podcasti ja teemad on olemas.</p>
-        <p>Teemad võib lasta teha ka ajastatult, nt Claude’is: „tee iga päev kell 10.20 uutele hommikuraadio saadetele
-          teemad“. Jäta pärast saate lõppu umbes 20 minutit, et tekst jõuaks valmis. Arvuti ja assistendi rakendus peavad
-          sel ajal töötama ning salvesti tööriistad olema assistendis lubatud.</p>
-        <p>Heli arvutist ei lahku, aga saate tekst läheb sinu valitud AI-teenusesse ja kulutab selle limiiti. Tekstid ja
-          teemad on isiklikuks kasutuseks nagu salvestusedki.</p>
       </details>
       <details>
         <summary>Kuidas kuulata kodust väljas (kohalik režiim)?</summary>
@@ -1122,6 +1138,11 @@
       catch { getSelection().selectAllChildren(document.getElementById("cmd")); e.target.textContent = "Vali ja kopeeri"; }
       setTimeout(() => (e.target.textContent = "Kopeeri"), 1800);
     };
+    document.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Kopeeritud ✓"; }
+      catch { getSelection().selectAllChildren(b.previousElementSibling); b.textContent = "Vali ja kopeeri"; }
+      setTimeout(() => (b.textContent = "Kopeeri"), 1800);
+    }));
     render();
   </script>
   <script>
