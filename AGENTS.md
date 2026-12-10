@@ -37,7 +37,7 @@ R2:                  arvuti = salvesti ──▶ Cloudflare R2 ◀── Cloudfl
 | `recorder/install.sh`, `install.ps1`, `install-linux.sh` | paigaldus (venv, seaded, taustateenus) |
 | `Dockerfile`, `docker-compose.yml`, `recorder/docker-entrypoint.sh` | NAS / Docker (`RAADIO_DOCKER=1` konteineris) |
 | `site/install`, `site/install.ps1`, `site/linux` | ühe käsu alglaadijad (laevad repo alla ja käivitavad paigalduse) |
-| `web/functions/` | Cloudflare Pages Functions (R2 režiim): `api/schedule`, `api/config`, `api/status`, `api/recordings`, `audio/*`, `_middleware.js` (parool) |
+| `web/functions/` | Cloudflare Pages Functions (R2 režiim): `api/schedule`, `api/config`, `api/status`, `api/recordings`, `audio/*`, `feed/*` (podcast), `teemad/*` (teemade link AI-assistendile), `_middleware.js` (parool); ühine kood `web/lib/` |
 | `web/public/index.html` | kogu kasutajaliides (üks fail, vanilla JS), `sw.js` = offline/telefoni laadimine |
 | `web/stations.json` | jaamad: id, nimi, voo URL, kava tüüp (`kuku`, `sky`, `aripaev` = salvesti laeb – Äripäev saatekava lehe andmetest, iga 6 h; `err` = kasutaja toob järjehoidjaga) |
 
@@ -123,6 +123,11 @@ Logi: macOS `~/Library/Logs/raadiosalvestaja.log`, Windows `%LOCALAPPDATA%\Raadi
 | Podcastirakendus ei uuenda | kohalikus režiimis peab telefon lehe aadressini ulatuma (koduvõrk/Tailscale); kas võti vahetati? (`raadio url`, „Minu saated“ → Podcast) |
 | Telefoni laadimise nupp puudub | vajab https-i (Pages või Tailscale); tavalise `http://…:8788` peal saab ainult MP3 failina salvestada |
 | Linux: teenus ei käivitu / „Failed to connect to bus“ | installer peab jooksma selle kasutajana otse (ka SSH), mitte `su`/`sudo` all; `systemctl --user status raadiosalvestaja`, `raadio log`; Ubuntu tulemüür: `sudo ufw allow 8788/tcp` |
+| `raadio tekst` ebaõnnestub | katkenud laadimine: käivita uuesti (valmis failid jäävad alles). Windows/Linux: vaja 64-bitist süsteemi; „Test ebaõnnestus“ → loe veateate lõppu; puhas uuesti paigaldus: `raadio tekst eemalda`, siis `raadio tekst`. Macis peab olema Apple Silicon; Dockeris veel ei tööta. Koduses Windowsis ja ARM-protsessoriga Windowsis on vähe proovitud – palu kasutajal saata veateade ja arvuti andmed (Windowsi versioon, protsessor) aadressile raadio@mastering.ee |
+| „Transkribeeri“ valikut pole | kas `raadio tekst` lõppes teatega „✓ Valmis!“? Siis oota minut ja värskenda lehte; salvesti on vana → `raadio update`; R2 režiimis on vana ka veebileht → *Sync fork*. Macis: kas kõnetuvastuse server töötab (`~/Library/Logs/whisper-server.log`). Raadio 4 saadetel valikut ei ole (vene keel) |
+| Tekst ei valmi | saated tehakse ükshaaval ja alles pärast salvestuse lõppu, aeglasem arvuti vajab rohkem aega; `raadio log` → „TRANSKRIPT …“ (valmis, koos ajaga) või „transkriptsioon ebaõnnestus …“. Pärast kolme ebaõnnestumist salvesti enam ei proovi – paranda põhjus ja tee `raadio restart` |
+| Assistent ei näe salvestit (Claude, Codex) | `raadio mcp claude` / `raadio mcp chatgpt` samas arvutis; rakendus täielikult sulgeda (Mac: Cmd+Q, Windows: ikoon tegumiribal → Quit) ja uuesti avada, siis uus vestlus; ChatGPT-s Codexi kohalik vestlus, mitte Chat ega pilv; salvesti tööriistad peavad olema assistendis lubatud. Rakendust ei leitud → ava see korra ja proovi uuesti; muul juhul lisa käsitsi (`raadio mcp` näitab seadistust) |
+| Assistent näeb saateid, aga teemasid ei teki | saatel peab olema valmis tekst (kõik tunniosad); pärast teemade salvestamist värskenda lehte või podcasti |
 | macOS: „Operation not permitted“ | välisel kettal: luba Pythonile „Removable Volumes“ (Süsteemiseaded → Privaatsus) |
 
 ## Arendus
