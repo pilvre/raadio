@@ -437,7 +437,43 @@ function renderStatus() {
 }
 
 // --- kava ---
+// otsing kõigi jaamade kavast (kõik päevad); fookus jääb alles ka siis, kui leht vahepeal uueneb
+let kavaQuery = "";
 function renderKava(main) {
+  const a = document.activeElement, had = a?.id === "kavaQ", sel = had ? a.selectionStart : 0;
+  main.innerHTML = `<input class="search" id="kavaQ" type="search" placeholder="Otsi kavast (saade, külaline, teema)…" value="${esc(kavaQuery)}"><div id="kavaBody"></div>`;
+  const body = $("#kavaBody", main), q = $("#kavaQ", main);
+  const draw = () => (fold(kavaQuery).trim().length > 1 ? renderKavaSearch(body) : renderKavaDay(body));
+  q.oninput = () => { kavaQuery = q.value; draw(); };
+  draw();
+  if (had) { q.focus(); q.setSelectionRange(sel, sel); }
+}
+function renderKavaSearch(el) {
+  const words = fold(kavaQuery).split(/\s+/).filter(Boolean), now = Date.now();
+  const hits = Object.values(schedules).flat()
+    .filter((e) => Date.parse(e.end) > now && words.every((w) => fold([e.show.name, e.title, e.description, e.show.description,
+      stationName(e.station), dayLabel(dayKey(e.start))].join(" ")).includes(w)))
+    .sort((x, y) => x.start.localeCompare(y.start));
+  const shown = hits.slice(0, 150);
+  const noErr = errStations().filter((s) => !schedules[s.id]).map((s) => s.short || s.name);
+  let html = "", lastDay = "";
+  shown.forEach((e, i) => {
+    const d = dayKey(e.start), live = Date.parse(e.start) <= now, mark = willRecord(e);
+    if (d !== lastDay) { html += `<h2>${dayLabel(d)} · ${new Date(d + "T12:00:00").toLocaleDateString("et-EE")}</h2>`; lastDay = d; }
+    html += `<button class="row ${mark ? "marked" : ""}" data-hit="${i}">
+      <span class="time">${fmtTime(e.start)}</span>
+      ${e.show.thumbnail ? `<img src="${esc(e.show.thumbnail)}" alt="" loading="lazy">` : ""}
+      <span class="body"><div class="name">${esc(e.show.name)}${live ? '<span class="tag live">eetris</span>' : ""}${e.rerun ? '<span class="tag">kordus</span>' : ""}</div>
+      <div class="sub">${esc(stationName(e.station))} · ${fmtTime(e.start)}–${fmtTime(e.end)}${e.title && e.title !== e.show.name ? " · " + esc(e.title) : ""}</div></span>
+      ${mark ? '<span class="rec-ico">●</span>' : ""}
+    </button>`;
+  });
+  el.innerHTML = (hits.length ? `<div class="list">${html}</div>` : '<div class="empty">Kavast ei leidnud midagi.</div>')
+    + (hits.length > shown.length ? `<div class="empty"><small>Näitan esimest ${shown.length} (kokku ${hits.length}) – täpsusta otsingut.</small></div>` : "")
+    + (noErr.length ? `<div class="empty"><small>ERR-i kava pole toodud (${esc(noErr.join(", "))}) – nendest ei otsitud. Vaata Kava → ERR-i jaam.</small></div>` : "");
+  el.querySelectorAll("[data-hit]").forEach((b) => b.onclick = () => openSheet(shown[+b.dataset.hit]));
+}
+function renderKavaDay(main) {
   if (!stationById(selectedStation)) selectedStation = stations[0]?.id;
   const onairNow = current?.onair === selectedStation;
   const chips = `<div class="stations">${stations.map((s) => `<button data-st="${s.id}" class="${s.id === selectedStation ? "on" : ""}">${esc(s.short || s.name)}</button>`).join("")}
