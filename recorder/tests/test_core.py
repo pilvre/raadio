@@ -84,6 +84,31 @@ def test_err_planned_weekly_from_old_import():
     assert k.err_planned({"episodes": eps}, [], stations, now) == []  # tellimuseta ei salvesta
 
 
+def test_lowest_variant_for_tv():
+    url = "https://x.ee/live/etv.m3u8"
+    master = ("#EXTM3U\n#EXT-X-STREAM-INF:PROGRAM-ID=1,AVERAGE-BANDWIDTH=1,BANDWIDTH=800000\nhttps://y.ee/1.m3u8?id=5\n"
+              "#EXT-X-STREAM-INF:PROGRAM-ID=1,BANDWIDTH=400000\nkval0/index.m3u8?id=5\n"
+              "#EXT-X-STREAM-INF:PROGRAM-ID=1,BANDWIDTH=1500000\nhttps://y.ee/2.m3u8\n")
+    assert k.lowest_variant(master, url) == "https://x.ee/live/kval0/index.m3u8?id=5"
+    assert k.lowest_variant("#EXTM3U\n#EXTINF:10,\na.ts\n", url) == url  # juba üks kvaliteet
+
+
+def test_err_import_keeps_radio_and_tv_apart():
+    import webserver
+    st = [{"id": "vikerraadio", "schedule": {"type": "err"}}, {"id": "etv", "tv": True, "schedule": {"type": "err"}},
+          {"id": "kuku", "schedule": {"type": "kuku"}}]
+    def ep(s, i):
+        return {"id": f"{s}:{i}", "station": s, "start": "2026-12-21T16:30:00Z", "end": "2026-12-21T17:00:00Z",
+                "title": "T", "show": {"id": f"{s}:a", "name": "A"}}
+    radio, n = webserver.normalize_err_schedule({"episodes": [ep("vikerraadio", 1), ep("etv", 1), ep("kuku", 1)]}, st)
+    assert n == 1 and radio["updated"] and not radio["updated_tv"]
+    both, n = webserver.normalize_err_schedule({"kind": "tv", "episodes": [ep("etv", 2), ep("vikerraadio", 9)]}, st, radio)
+    assert n == 1 and {e["id"] for e in both["episodes"]} == {"vikerraadio:1", "etv:2"}
+    assert both["updated"] == radio["updated"] and both["updated_tv"]
+    again, _ = webserver.normalize_err_schedule({"episodes": [ep("vikerraadio", 3)]}, st, both)
+    assert {e["id"] for e in again["episodes"]} == {"etv:2", "vikerraadio:3"}
+
+
 def test_parse_aripaev_next_payload():
     import json
     items = [{"start": "2026-10-22T06:45:00+03:00", "end": "2026-10-22T10:00:00+03:00", "series": "Hommikuprogramm",

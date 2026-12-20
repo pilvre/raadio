@@ -2,7 +2,7 @@
 
 Isiklik ajanihke-salvesti Eesti raadiojaamade **vabalt kättesaadavale otse-eetrile** – nagu vanasti kassettmakk raadio kõrval. Vali kavast saated või sea taimer, sinu arvuti (Mac, Windows või Linux) salvestab need mono-MP3-na – oma kettale või soovi korral Cloudflare R2-sse – ja hiljem kuulad neid telefonist.
 
-Jaamad: Raadio Kuku, Vikerraadio, Raadio 2, Klassikaraadio, Raadio 4, Raadio Tallinn, Sky Plus, Retro FM, Rock FM, Äripäeva raadio (lisa uusi failis [`web/stations.json`](web/stations.json)).
+Jaamad: Raadio Kuku, Vikerraadio, Raadio 2, Klassikaraadio, Raadio 4, Raadio Tallinn, Sky Plus, Retro FM, Rock FM, Äripäeva raadio ning telekanalid ETV, ETV2 ja ETV+ (ainult heli) (lisa uusi failis [`web/stations.json`](web/stations.json)).
 
 > **⚠️ Ainult isiklikuks kasutamiseks.** See ei ole ühegi raadiojaama ametlik tööriist ega seotud nendega. Salvestused on autoriõigusega kaitstud: ära jaga neid, ära tee lehte avalikuks ega ehita sellest teenust teistele. Tööriist kasutab jaamade avalike veebipleierite voo- ja kava-aadresse, mis võivad igal ajal muutuda. Kasutad omal vastutusel.
 
@@ -42,6 +42,8 @@ R2:                   Mac: salvesti ──▶ Cloudflare R2 ◀── Cloudflare
 - **Salvesta failina** – MP3 telefoni Failid-äppi, töötab alati.
 
 **ERR-i kava.** ERR muutis oma saiti ega luba kava enam teistel lehtedel laadida. Kava tood ise: Kava → mõni ERR-i jaam → lohista nupp **„📻 ERR → Raadiosalvesti“** brauseri järjehoidjaribale (kui riba pole näha, Chrome'is: Seaded → Välimus → Järjehoidjariba → Kuva alati), ava [eestiraadio.err.ee](https://eestiraadio.err.ee) ja klõpsa järjehoidjat. Tellitud ERR-i saated salvestatakse nagu varem ja jätkuvad nädalamustri järgi ka pärast seda, kui toodud kava (~9 päeva) lõpeb – uuenda kava siis, kui ERR saatekava muudab.
+
+**Telekanalid (ainult heli).** ETV, ETV2 ja ETV+ jutusaateid saab salvestada ja kuulata nagu raadiot; pilti ei salvestata. Telekava laeb veebileht ise, järjehoidjat pole vaja. Tellitud saated jätkuvad nädalamustri järgi; kui ERR kava muudab, uueneb see lehe avamisel. Ostetud filme ja sarju kavas ei ole. Võõrkeelne jutt, mis telepildis on subtiitritega, jääb tõlketa.
 
 **Autos (Android Auto, CarPlay).** „Minu saated“ → **Podcast** → lülita sisse ja lisa aadress podcastirakendusse: **AntennaPod** (Android) või **Apple Podcasts** (iPhone). Rakendus laeb salvestused telefoni, autos kuulad neid nagu podcaste. Feedi aadressis on salajane võti (`config.json` → `feed_token`), mis avab ainult salvestused; võtit saab vahetada. Ära kasuta Pocket Castsi ega Overcasti – need loevad feede oma serverite kaudu.
 

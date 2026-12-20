@@ -21,6 +21,7 @@ import time
 import traceback
 import unicodedata
 import urllib.request
+from urllib.parse import urljoin
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -272,6 +273,32 @@ def fetch_sky(st, now):
 FETCHERS = {"kuku": fetch_kuku, "sky": fetch_sky, "aripaev": fetch_aripaev}
 FETCH_EVERY = {"aripaev": timedelta(hours=6)}  # suur leht – harvem (muud: SCHEDULE_TTL)
 WEEKDAYS = "ETKNRLP"
+
+
+def lowest_variant(master, url):
+    """HLS-i põhiloendist väikseima andmemahuga variant (telekanal: vajame ainult heli, pilt visatakse ära)."""
+    best, bw = None, None
+    for line in master.splitlines():
+        line = line.strip()
+        if line.startswith("#EXT-X-STREAM-INF"):
+            m = re.search(r"[:,]BANDWIDTH=(\d+)", line)
+            bw = int(m.group(1)) if m else None
+        elif line and not line.startswith("#") and bw is not None:
+            if best is None or bw < best[0]:
+                best = (bw, urljoin(url, line))
+            bw = None
+    return best[1] if best else url
+
+
+def stream_url(station):
+    url = station["stream"]
+    if not station.get("tv"):
+        return url
+    try:
+        return lowest_variant(http_text(url), url)
+    except Exception as e:
+        log(f"  kvaliteedivalik ebaõnnestus ({station['name']}): {e}")
+        return url
 
 
 def err_planned(err_sched, shows, stations, now):
@@ -642,7 +669,7 @@ class Recorder:
                     "-reconnect_on_network_error", "1", "-reconnect_delay_max", "10",
                     "-rw_timeout", "20000000",
                     *(["-live_start_index", "-1"] if ".m3u8" in station["stream"] else []),
-                    "-i", station["stream"],
+                    "-i", stream_url(station),
                     # mono: Kuku voog on sisuliselt mono (L=R) ja juba 0 dBFS peal; -ac 1 liidaks
                     # kanalid +3 dB-ga ja klipiks. Keskmistame ja jätame ~1 dB varu MP3 jaoks.
                     "-vn", *(["-ac", "2"] if stereo else ["-af", "pan=mono|c0=0.45*c0+0.45*c1"]),

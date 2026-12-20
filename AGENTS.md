@@ -6,7 +6,7 @@ See fail on mõeldud AI-agendile (Claude Code, Cursor, Codex jt), kes aitab kasu
 
 Isiklik ajanihke-salvesti Eesti raadiojaamade **vabalt edastatavale otse-eetrile**: kasutaja valib veebilehel saated või seab taimeri, kasutaja enda arvuti (Mac, Windows või Linux) salvestab need ffmpeg-iga mono-MP3-na ja kasutaja kuulab neid hiljem telefonist. Sarnane raadiost lindistamisele.
 
-Jaamad: Raadio Kuku, Vikerraadio, Raadio 2, Klassikaraadio, Raadio 4, Raadio Tallinn, Sky Plus, Retro FM, Rock FM, Äripäeva raadio (`web/stations.json`).
+Jaamad: Raadio Kuku, Vikerraadio, Raadio 2, Klassikaraadio, Raadio 4, Raadio Tallinn, Sky Plus, Retro FM, Rock FM, Äripäeva raadio (`web/stations.json`). Telekanalid ETV, ETV2, ETV+ (`"tv": true`) – salvestub ainult heli.
 
 ## Piirid – järgi alati
 
@@ -46,6 +46,7 @@ R2:                  arvuti = salvesti ──▶ Cloudflare R2 ◀── Cloudfl
 - `config.json` – kasutaja valikud (veebileht kirjutab, salvesti loeb): `shows` (terve saade, `keep` = mitu viimast saatepäeva alles), `episodes` (konkreetsed ajad; `auto: true` = brauser koostas ERR-i saate tellimusest), `timers` (jaam + nädalapäevad 0=E … 6=P + `HH:MM`; id `timer:<jaam>-<nimi>` – püsiv, et podcasti-feedi aadress jääks samaks).
 - `schedule.json` – serveripoolne kava (Kuku, Sky Media jaamad, Äripäeva raadio).
 - `err_schedule.json` – ERR-i kava, mille kasutaja tõi ERR-i lehelt järjehoidjaga (`/api/err-schedule`; vt veaotsing). Veebileht koostab sellest tellitud saadete episoodid (`config.episodes`, `auto: true`).
+- Telekanalid: salvesti valib HLS-i põhiloendist väikseima variandi (`lowest_variant`, 400 kbps) ja viskab pildi ära. Telekava laeb veebileht kasutaja brauseris otse (`services.err.ee` lubab CORS-i; `refreshTv`, iga 12 h, kui Kava avatakse või telesaade on tellitud) ja salvestab `err_schedule.json`-i (`kind: "tv"` → `updated_tv`; raadio- ja telekava ei kustuta teineteist). Järjehoidjat on vaja ainult raadiokavale. Piirkonnapiiranguga saated (`streamGeoblocked`: ostetud filmid, sarjad) jäetakse kavast välja. Saate id on kanal + nimi (`etv:aktuaalne-kaamera`), sest ERR-i sarja number vahetub hooajati. ETV+ on venekeelne – „Transkribeeri“ valikut pole. Ära lae telekava ega subtiitreid salvestist.
 - `locked.json` – 🔒 lukustatud salvestused (`{"keys": ["rec/….mp3"]}`; `PUT /api/recordings?key=…&locked=1|0`). Lukustatud saatepäeva (kõik tunniosad) koristus ei kustuta ja see ei loe `keep` arvestusse; käsitsi kustutamine küsib kinnitust.
 - `status.json` – salvesti olek (uuendub ~20 s järel; veebileht näitab „Salvesti vaikib“, kui üle 3 min vana).
 - `rec/<kuupäev>_<HHMM>_<jaam>_<saade>.mp3` + `.json` (metaandmed) – valmis salvestused.

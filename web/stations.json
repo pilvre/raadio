@@ -28,5 +28,14 @@
     "schedule": { "type": "sky", "channel": "8" } },
   { "id": "aripaev", "name": "Äripäeva raadio", "short": "ÄP",
     "stream": "https://liveplay.aripaev.ee/stream.mp3",
-    "schedule": { "type": "aripaev" } }
+    "schedule": { "type": "aripaev" } },
+  { "id": "etv", "name": "ETV", "short": "ETV", "tv": true,
+    "stream": "https://sb.err.ee/live/etv.m3u8",
+    "schedule": { "type": "err", "channel": "etv" } },
+  { "id": "etv2", "name": "ETV2", "short": "ETV2", "tv": true,
+    "stream": "https://sb.err.ee/live/etv2.m3u8",
+    "schedule": { "type": "err", "channel": "etv2" } },
+  { "id": "etvpluss", "name": "ETV+", "short": "ETV+", "tv": true,
+    "stream": "https://sb.err.ee/live/etvpluss.m3u8",
+    "schedule": { "type": "err", "channel": "etvpluss" } }
 ]

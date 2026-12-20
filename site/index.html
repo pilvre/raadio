@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Personaalne raadiosalvesti</title>
   <meta name="description"
-    content="Salvesta raadiosaated taimeriga ja kuula hiljem telefonist. Isiklik ajanihke-salvesti Eesti raadiojaamadele – Mac, Windows ja Linux, tasuta ja avatud lähtekoodiga.">
+    content="Salvesta raadiosaated taimeriga ja kuula hiljem telefonist. Isiklik ajanihke-salvesti Eesti raadiojaamadele ja ETV kanalite helile – Mac, Windows ja Linux, tasuta ja avatud lähtekoodiga.">
   <meta property="og:title" content="Personaalne raadiosalvesti">
   <meta property="og:description"
     content="Salvesta raadiosaated taimeriga ja kuula hiljem telefonist. Mac, Windows ja Linux, tasuta ja avatud lähtekoodiga.">
@@ -621,6 +621,8 @@
       color: #fff;
     }
 
+    .card.rest { grid-column: 2 / -1; }  /* 9. kaardi kõrvale rea lõpuni */
+
     @media (max-width: 820px) {
       .hero {
         grid-template-columns: 1fr;
@@ -640,6 +642,10 @@
     @media (max-width: 540px) {
       .grid {
         grid-template-columns: 1fr;
+      }
+
+      .card.rest {
+        grid-column: auto;
       }
 
       .top nav a:not(.gh) {
@@ -683,11 +689,11 @@
     Kui ühendasid oma fork'i Cloudflare'iga, vali projektis <b>Pages</b> (mitte Worker) ja seadetes
     <i>Root directory</i> <code>web</code>, <i>Build output</i> <code>public</code>, build command tühi – siis tuleb siia
     sinu salvestite leht. Juhend: <a href="https://raadio.mastering.ee/#paigaldus">raadio.mastering.ee</a>.</div></div>
-  <div class="news"><div><b>Teade:</b> ERR muutis oma raadiosaitide arhitektuuri ja ERR-i jaamade kava senine
-    laadimisloogika ei toimi. Uues versioonis saab lisada ERR-i jaamade kava otse ERR-i lehelt järjehoidja-nupuga
-    (juhend on Kava all ERR-i jaama juures).<br>Vaja on uuendada: terminalis (Windowsi puhul PowerShell) kirjuta
-    <code>raadio update</code>; Cloudflare'i puhul vajab GitHubis uuendust ka oma koopia → <i>Sync fork</i> →
-    <i>Update branch</i>.</div></div>
+  <div class="news"><div><b>Uus:</b> nüüd saab salvestada ja kuulata ka ETV, ETV2 ja ETV+ saateid – ainult heli, nagu
+    raadiost. Telekava tuleb lehele ise.<br>Kui salvesti on sul juba olemas, siis uuenda: terminalis (Windowsi puhul
+    PowerShell) kirjuta <code>raadio update</code>; Cloudflare'i puhul uuenda GitHubis ka oma koopia → <i>Sync fork</i> →
+    <i>Update branch</i>; NAS-is <code>docker compose pull &amp;&amp; docker compose up -d</code>.<br>
+    <small>ERR-i raadiojaamade kava tood endiselt järjehoidja-nupuga, juhend on Kava all jaama juures.</small></div></div>
   <div class="wrap">
     <header class="top">
       <a class="brand" href="#"><i></i> Personaalne raadiosalvesti</a>
@@ -791,6 +797,16 @@
           <h3>Otse-eeter ja pooleli saated</h3>
           <p>Kuula või salvesta jaama otse või kuula pooleli salvestust algusest – see uueneb jooksvalt.</p>
         </div>
+        <div class="card" style="position:relative">
+          <span class="uus">UUS!</span>
+          <div class="ico"><svg viewBox="0 0 24 24">
+              <rect x="3" y="7" width="18" height="13" rx="2" />
+              <path d="m8 2 4 5 4-5" />
+            </svg></div>
+          <h3>Telesaated ainult helina</h3>
+          <p>ETV, ETV2 ja ETV+ jutusaated ja uudised kõrvaklappidesse, näiteks jalutama minnes. Subtiitritega võõrkeelne jutt
+            jääb tõlketa.</p>
+        </div>
         <div class="card">
           <div class="ico"><svg viewBox="0 0 24 24">
               <path d="M3 6h18M7 6V4h10v2M6 6l1 14h10l1-14" />
@@ -798,7 +814,7 @@
           <h3>Koristab ise</h3>
           <p>Hoia alles nt 2 viimast saadet – vana kustub, kui uus on valmis. Lukusta saade, mida tahad alles hoida.</p>
         </div>
-        <div class="card" style="grid-column:1/-1">
+        <div class="card rest">
           <div class="ico"><svg viewBox="0 0 24 24">
               <rect x="3" y="4" width="18" height="12" rx="2" />
               <path d="M8 20h8M12 16v4" />
@@ -808,7 +824,7 @@
         </div>
       </div>
       <p class="stations">Jaamad: Raadio Kuku, Vikerraadio, Raadio 2, Klassikaraadio, Raadio 4, Raadio Tallinn, Sky Plus, Retro FM, Rock FM, Äripäeva raadio – uusi
-        saab lisada.</p>
+        saab lisada. Telekanalid (ainult heli): ETV, ETV2, ETV+.</p>
     </div>
   </section>
 
@@ -1037,7 +1053,7 @@
         <p style="margin:0 0 10px">Selle lehe koodi on kirjutanud sõbralik AI-agent nõudliku inimese juhendamisel. Kui
           sul on erisoove või tagasisidet, siis pigem ära kiirusta nende esitamisega.</p>
         <b>Ainult isiklikuks kasutamiseks.</b> Raadiosalvesti salvestab jaamade vabalt edastatavat otse-eetrit sinu enda
-        arvutisse – nagu raadiost lindistamine. See ei ole ühegi raadiojaama ametlik tööriist ega nendega seotud.
+        arvutisse – nagu raadiost lindistamine. See ei ole ühegi raadio- ega telejaama ametlik tööriist ega nendega seotud.
         Salvestused on autoriõigusega kaitstud: ära jaga neid ega tee lehte avalikuks. Tööriist on avatud lähtekoodiga
         ja tuleb ilma garantiita; kasutad omal vastutusel.
       </div>

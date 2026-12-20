@@ -53,8 +53,13 @@ def _norm_id(i):
     return str(i) if ":" in str(i) else f"kuku:{i}"
 
 
-def normalize_err_schedule(body, station_ids):
-    """Kasutaja brauserist (ERR-i järjehoidjaga) toodud kava – sama mis web/functions/api/err-schedule.js."""
+def normalize_err_schedule(body, stations, old=None):
+    """Kasutaja brauserist (ERR-i järjehoidjaga) toodud kava – sama mis web/functions/api/err-schedule.js.
+    Raadio- ja telekava tuuakse eri lehtedelt (kind: "tv") – üks ei kustuta teist."""
+    tv, old = body.get("kind") == "tv", old or {}
+    err = [s for s in stations if s["schedule"]["type"] == "err"]
+    station_ids = {s["id"] for s in err if bool(s.get("tv")) == tv}
+    others = {s["id"] for s in err} - station_ids
     eps = []
     for e in (body.get("episodes") or [])[:4000]:
         try:
@@ -69,7 +74,9 @@ def normalize_err_schedule(body, station_ids):
             })
         except Exception:
             continue
-    return {"updated": datetime.now(timezone.utc).isoformat(), "episodes": eps}
+    now = datetime.now(timezone.utc).isoformat()
+    return {"updated": old.get("updated") if tv else now, "updated_tv": now if tv else old.get("updated_tv"),
+            "episodes": [e for e in old.get("episodes") or [] if e.get("station") in others] + eps}, len(eps)
 
 
 def normalize_config(body):
@@ -268,10 +275,10 @@ def make_handler(store, auth, lan=None):
                         n = int(self.headers.get("Content-Length") or 0)
                         if n > 4_000_000:
                             return self.send_text("liiga suur", 413)
-                        err_ids = {s["id"] for s in stations_def if s["schedule"]["type"] == "err"}
-                        data = normalize_err_schedule(json.loads(self.rfile.read(n) or b"{}"), err_ids)
+                        body = json.loads(self.rfile.read(n) or b"{}")
+                        data, count = normalize_err_schedule(body, stations_def, store.get_json("err_schedule.json", None))
                         store.put_json("err_schedule.json", data)
-                        return self.send_json({"updated": data["updated"], "count": len(data["episodes"])})
+                        return self.send_json({"updated": data["updated_tv" if body.get("kind") == "tv" else "updated"], "count": count})
                 if p == "/api/status" and method == "GET":
                     return self.send_json(store.get_json("status.json", None))
                 if p == "/api/transcript" and method == "GET":
@@ -320,7 +327,7 @@ def make_handler(store, auth, lan=None):
         # --- API ---
         def api_schedule(self):
             data = store.get_json("schedule.json", None) or {"episodes": [], "server_stations": []}
-            stations = [{"id": s["id"], "name": s["name"], "short": s.get("short"), "stream": s["stream"],
+            stations = [{"id": s["id"], "name": s["name"], "short": s.get("short"), "stream": s["stream"], "tv": bool(s.get("tv")),
                          "schedule": {"type": s["schedule"]["type"], "channel": s["schedule"].get("channel")},
                          "server": s["id"] in (data.get("server_stations") or [])} for s in stations_def]
             self.send_json({"stations": stations, "storage": store.kind, "updated": data.get("updated"), "episodes": data.get("episodes", []),

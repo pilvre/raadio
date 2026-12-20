@@ -5,8 +5,8 @@ import STATIONS from "../../stations.json";
 export async function onRequestGet({ env }) {
   const obj = await env.KUKU.get("schedule.json");
   const data = obj ? await obj.json() : { episodes: [], server_stations: [] };
-  const stations = STATIONS.map(({ id, name, short, stream, schedule }) => ({
-    id, name, short, stream, schedule: { type: schedule.type, channel: schedule.channel },
+  const stations = STATIONS.map(({ id, name, short, stream, schedule, tv }) => ({
+    id, name, short, stream, tv: !!tv, schedule: { type: schedule.type, channel: schedule.channel },
     server: (data.server_stations || []).includes(id),
   }));
   return Response.json(
