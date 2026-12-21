@@ -288,6 +288,24 @@ def test_update_only_when_newer():
     assert not k.is_newer("a", "x", "a", None)
 
 
+def test_cleanup_keeps_separately_chosen_rerun():
+    import tempfile
+    import threading
+    from storage import LocalStorage
+    with tempfile.TemporaryDirectory() as tmp:
+        r = k.Recorder.__new__(k.Recorder)
+        r.store, r.meta_cache, r.cleanup_lock = LocalStorage(tmp), {}, threading.Lock()
+        r.by_station, r.err_sched = {}, {}
+        r.config = {"shows": [{"id": "kuku:5", "keep": 1}], "timers": []}
+        now = datetime.now(timezone.utc)
+        for n, days, rerun in [("vana", 4, False), ("kordus", 2, True), ("uus", 1, False)]:
+            a = (now - timedelta(days=days)).isoformat()
+            r.store.put_json(f"rec/{n}.json", {"key": f"rec/{n}.mp3", "show_id": "kuku:5", "start": a, "end": a, "rerun": rerun})
+        r.get_json, r.put_json = r.store.get_json, r.store.put_json
+        r.cleanup()
+        assert sorted(x for x, _ in r.store.list("rec/")) == ["rec/kordus.json", "rec/uus.json"]
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

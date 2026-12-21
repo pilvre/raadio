@@ -813,7 +813,11 @@ class Recorder:
             for (sid, ep_start), parts in episodes.items():
                 if any(p.get("key") in locked for p in parts):
                     continue
-                keep = (shows.get(sid) or {}).get("keep")
+                show = shows.get(sid) or {}
+                keep = show.get("keep")
+                # eraldi valitud kordus (tellimus kordusi ei salvesta) ei loe „keep N“ arvestusse
+                if keep and all(p.get("rerun") for p in parts) and not show.get("reruns"):
+                    keep = None
                 if keep:
                     by_show.setdefault(sid, []).append((ep_start, parts))
                 elif now - max(parse_ts(p["start"]) for p in parts) > timedelta(days=keep_days):
