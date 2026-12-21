@@ -555,13 +555,10 @@ function renderKavaDay(main) {
     main.innerHTML = chips + `<div class="empty">${st && st.server ? "Kava pole veel salvestilt saabunud."
       : st && ["kuku", "sky", "aripaev"].includes(st.schedule?.type) ? "Selle jaama kava laeb salvesti – uuenda salvestit (<code>raadio update</code>).<br><small>Taimer ja ⏺ Salvesta töötavad ka praegu.</small>"
       : st && !browserSched(st) ? "Selle jaama kava pole saadaval – kasuta taimerit või ⏺ Salvesta."
+      : st?.tv && !tvLoading && !tvStale() ? "Kava puudub."
       : "Laen kava…"}</div>`;
     bindStations(main);
-    if (st && !st.server && browserSched(st) && !loading[st.id]) {
-      const id = st.id;
-      loadStation(id).then(() => tab === "kava" && selectedStation === id && render());
-    }
-    return;
+    return;  // telekava laeb refreshTv, mis joonistab ise uuesti; siin render() kutsuda ei tohi (lõpmatu tsükkel)
   }
   if (!schedule.length) { main.innerHTML = chips + '<div class="empty">Kava puudub.</div>'; bindStations(main); return; }
   const days = [...new Set(schedule.map((e) => dayKey(e.start)))];
