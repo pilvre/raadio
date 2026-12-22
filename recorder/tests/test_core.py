@@ -306,6 +306,51 @@ def test_cleanup_keeps_separately_chosen_rerun():
         assert sorted(x for x, _ in r.store.list("rec/")) == ["rec/kordus.json", "rec/uus.json"]
 
 
+def test_uninstall_touches_only_own_files():
+    import json
+    import tempfile
+    import uninstall as u
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp).resolve()
+        # salvestuste kaust on ühine kasutaja muude failidega
+        own = ["rec/2026-12-01_1200_kuku_sihik.mp3", "rec/2026-12-01_1200_kuku_sihik.json", "rec/.tmp-ab", "live/2026-12-02_1200_kuku_x.mp3",
+               "text/2026-12-01_1200_kuku_sihik.json", "topics/2026-12.json", "config.json", "locked.json"]
+        other = ["laul.mp3", "rec/minu bänd.mp3", "topics/märkmed.txt", "muu/2026-12-01_1200_kuku_sihik.mp3"]
+        for n in own + other:
+            (tmp / "m" / n).parent.mkdir(parents=True, exist_ok=True)
+            (tmp / "m" / n).write_text("{}")
+        assert u.delete_data(tmp / "m") == []
+        assert sorted(p.relative_to(tmp / "m").as_posix() for p in (tmp / "m").rglob("*") if p.is_file()) == sorted(other)
+        assert not (tmp / "m/live").exists()
+        (tmp / "puhas/rec").mkdir(parents=True)
+        (tmp / "puhas/rec/2026-12-01_1200_kuku_sihik.mp3").write_text("")
+        (tmp / "puhas/.DS_Store").write_text("")
+        u.delete_data(tmp / "puhas")
+        assert not (tmp / "puhas").exists()
+
+        # teise koopia teenus, alias ja ühendused jäävad alles
+        here, py = u.HERE.as_posix(), str(u.HERE / "raadio.py")
+        (tmp / "a").write_text(f'<string>{here}/kuku_recorder.py</string>')
+        (tmp / "b").write_text('exec "/teine/python" "/teine/recorder/raadio.py" "$@"')
+        assert u.ours(tmp / "a") and not u.ours(tmp / "b") and not u.ours(tmp / "puudub")
+        rc = tmp / ".zshrc"
+        keep = b'export A="\xff"\n\nalias raadio="\\"/teine/recorder/raadio\\""\n'
+        rc.write_bytes(keep + f'\n# Raadiosalvesti\nalias raadio="\\"{u.HERE}/raadio\\""\n'.encode() + b"tail=1\n")
+        u.drop_alias(rc)
+        assert rc.read_bytes() == keep + b"tail=1\n"
+
+        f = tmp / "claude_desktop_config.json"
+        f.write_text(json.dumps({"x": 1, "mcpServers": {"muu": {}, "raadiosalvesti": {"command": "py", "args": [py, "mcp"]}}}))
+        assert u.drop_claude(tmp) and json.loads(f.read_text()) == {"x": 1, "mcpServers": {"muu": {}}} and not u.drop_claude(tmp)
+        t, quoted = tmp / "config.toml", json.dumps(py, ensure_ascii=False)
+        t.write_text(f'model = "x"\nl = [\n  ["a"],\n]\n\n[mcp_servers.raadiosalvesti]\ncommand = "py"\nargs = [{quoted}, "mcp"]\n'
+                     '[mcp_servers.raadiosalvesti.env]\nA = "1"\n\n[mcp_servers.muu]\ncommand = "y"\n', encoding="utf-8")
+        assert u.drop_codex(tmp)
+        assert t.read_text(encoding="utf-8") == 'model = "x"\nl = [\n  ["a"],\n]\n\n[mcp_servers.muu]\ncommand = "y"\n'
+        t.write_text('[mcp_servers.raadiosalvesti]\nargs = ["/teine/raadio.py", "mcp"]\n')
+        assert not u.drop_codex(tmp)
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

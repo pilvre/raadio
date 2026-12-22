@@ -11,6 +11,7 @@
     raadio tekst      paigalda kõnetuvastus, et saated saaksid teksti (Apple Siliconiga Mac, Windows, Linux; eemalda: raadio tekst eemalda)
     raadio mcp        ühenda oma AI-agent (Claude, Cursor, Codex): transkriptid ja teemaplokid
     raadio mcp claude | chatgpt   lisa Raadiosalvesti Claude'i või ChatGPT rakendusse
+    raadio eemalda    eemalda Raadiosalvesti sellest arvutist (salvestuste ja seadete kohta küsib eraldi)
 """
 
 import os
@@ -125,7 +126,7 @@ def start():
         print("käivitamine ebaõnnestus – vaata: raadio log")
 
 
-def stop(ask=True):
+def stop(ask=True, quiet=False):
     st = read_status()
     if ask and st and st.get("recording") and sys.stdin.isatty():
         if input("Praegu käib salvestus – see katkeb. Peatada ikkagi? [j/E] ").strip().lower() != "j":
@@ -143,6 +144,8 @@ def stop(ask=True):
         kill_windows_ffmpeg()
     elif LINUX:
         systemctl("stop", LINUX_UNIT)
+    if quiet:
+        return
     print("peatatud (käivitub uuesti 'raadio start' või arvuti taaskäivitusega)")
 
 
@@ -438,6 +441,14 @@ def main(argv):
         speech_setup.main(argv[2] if len(argv) > 2 else None, env(), streams["vikerraadio"])
     elif cmd == "update":
         update()
+    elif cmd in ("eemalda", "uninstall"):
+        if len(argv) > 2:
+            return print("raadio eemalda         eemalda Raadiosalvesti\nraadio tekst eemalda   eemalda ainult kõnetuvastus")
+        import uninstall
+        try:
+            uninstall.main(sys.modules[__name__], rec, rec.local_version())
+        except (KeyboardInterrupt, EOFError):
+            print("\nKatkestatud.")
     elif cmd == "test":
         subprocess.run([sys.executable, str(HERE / "kuku_recorder.py"), "--test", *argv[2:]])
     else:

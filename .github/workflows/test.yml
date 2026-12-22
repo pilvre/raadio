@@ -67,6 +67,24 @@ jobs:
           & "$app\.venv\Scripts\python.exe" "$app\raadio.py" stop
           & "$app\.venv\Scripts\python.exe" "$app\raadio.py" start
           & "$app\.venv\Scripts\python.exe" "$app\raadio.py"
+      - name: raadio eemalda (koos salvestustega)
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA "Raadiosalvestaja"
+          $cmd = Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\raadio.cmd"
+          $data = Join-Path $HOME "Music\Raadiosalvestaja"
+          Set-Content "$data\rec\minu laul.mp3" "x"
+          "j" | & $cmd eemalda  # git-koopia: keeldub
+          if (-not (Get-ScheduledTask -TaskName Raadiosalvestaja)) { throw "arenduskoopia eemaldati" }
+          Remove-Item -Recurse -Force "$root\app\.git"
+          Set-Content "$root\app\VERSION" "test"
+          "j", "kustuta", "j" | & $cmd eemalda
+          for ($i = 0; $i -lt 40 -and (Test-Path $root); $i++) { Start-Sleep 1 }
+          Get-ChildItem $root -Force -ErrorAction SilentlyContinue
+          foreach ($p in $root, $cmd, (Join-Path $HOME ".config\raadiosalvestaja"), "$data\config.json") { if (Test-Path $p) { throw "jäi alles: $p" } }
+          if (Get-ScheduledTask -TaskName Raadiosalvestaja -ErrorAction SilentlyContinue) { throw "teenus jäi alles" }
+          if (Get-NetFirewallRule -DisplayName Raadiosalvestaja -ErrorAction SilentlyContinue) { throw "tulemüüri reegel jäi alles" }
+          $left = @(Get-ChildItem $data -Recurse -File)
+          if ($left.Count -ne 1 -or $left[0].Name -ne "minu laul.mp3") { throw "kaustas: $left" }
 
   macos:
     runs-on: macos-latest
@@ -101,6 +119,19 @@ jobs:
           key=$(curl -s -u raadio:test http://localhost:8788/api/recordings | python3 -c "import json,sys;d=json.load(sys.stdin);print(d[0]['key'])")
           echo "salvestus: $key"
           test "$(curl -s -o /dev/null -w '%{http_code}' -u raadio:test -H 'Range: bytes=0-999' http://localhost:8788/audio/$key)" = 206
+      - name: raadio eemalda (koos salvestustega)
+        run: |
+          app=~/Raadiosalvestaja; data=~/Music/Raadiosalvestaja; claude=~/Library/Application\ Support/Claude
+          mkdir -p "$claude"; $app/recorder/raadio mcp claude; grep -q raadiosalvesti "$claude/claude_desktop_config.json"
+          echo x > "$data/rec/minu laul.mp3"
+          echo j | $app/recorder/raadio eemalda; test -d $app/recorder  # git-koopia: keeldub
+          rm -rf $app/.git; echo test > $app/VERSION
+          printf 'j\nkustuta\nj\n' | $app/recorder/raadio eemalda
+          if launchctl print gui/$(id -u)/ee.raadiosalvestaja >/dev/null 2>&1; then exit 1; fi
+          for p in $app ~/Library/LaunchAgents/ee.raadiosalvestaja.plist ~/.config/raadiosalvestaja ~/Library/Logs/raadiosalvestaja.log; do test ! -e "$p"; done
+          if grep -q "alias raadio" ~/.zshrc; then exit 1; fi
+          if grep -q raadiosalvesti "$claude/claude_desktop_config.json"; then exit 1; fi
+          test "$(find $data -type f)" = "$data/rec/minu laul.mp3"
 
   linux:
     runs-on: ubuntu-latest
@@ -138,10 +169,24 @@ jobs:
         run: |
           export XDG_RUNTIME_DIR=/run/user/$(id -u)
           ~/.local/bin/raadio stop
-          ! systemctl --user is-active -q raadiosalvestaja
+          if systemctl --user is-active -q raadiosalvestaja; then exit 1; fi
           ~/.local/bin/raadio start
           ~/.local/bin/raadio restart
           systemctl --user is-active raadiosalvestaja
+      - name: raadio eemalda (salvestused ja seaded jäävad alles)
+        run: |
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          app=~/Raadiosalvestaja; data=~/Music/Raadiosalvestaja
+          mkdir -p ~/.local/share/raadiosalvestaja/tekst
+          n=$(ls $data/rec | wc -l)
+          echo j | ~/.local/bin/raadio eemalda; test -d $app/recorder  # git-koopia: keeldub
+          rm -rf $app/.git; echo test > $app/VERSION
+          echo | ~/.local/bin/raadio eemalda; systemctl --user is-active raadiosalvestaja  # ei kinnitanud
+          printf 'j\n\n\n' | ~/.local/bin/raadio eemalda
+          if systemctl --user is-active -q raadiosalvestaja; then exit 1; fi
+          for p in $app ~/.config/systemd/user/raadiosalvestaja.service ~/.local/bin/raadio ~/.local/state/raadiosalvestaja ~/.local/share/raadiosalvestaja; do test ! -e "$p"; done
+          test -f ~/.config/raadiosalvestaja/config.env
+          test "$n" -ge 2 && test "$(ls $data/rec | wc -l)" = "$n"
 
   docker:
     runs-on: ubuntu-latest

@@ -33,6 +33,7 @@ R2:                  arvuti = salvesti ──▶ Cloudflare R2 ◀── Cloudfl
 | `recorder/speech_setup.py` | `raadio tekst`: whisper-serveri paigaldus Macis |
 | `recorder/speech_lite.py` | `raadio tekst` Windowsis ja Linuxis: sherpa-onnx + TalTechi väike mudel, ilma serverita |
 | `recorder/mcp_server.py` | MCP-server kasutaja enda AI-agendile (`raadio mcp`, stdio): transkriptid, otsing, teemaplokid |
+| `recorder/uninstall.py` | `raadio eemalda`: eemaldamine; salvestused ja seaded ainult eraldi kinnitusega |
 | `recorder/raadio.py` | juhtkäsk `raadio` (status/start/stop/restart/log/url/test), Mac + Windows + Linux |
 | `recorder/install.sh`, `install.ps1`, `install-linux.sh` | paigaldus (venv, seaded, taustateenus) |
 | `Dockerfile`, `docker-compose.yml`, `recorder/docker-entrypoint.sh` | NAS / Docker (`RAADIO_DOCKER=1` konteineris) |
@@ -99,6 +100,7 @@ raadio update          uuenda
 raadio tekst           kõnetuvastuse paigaldus (Apple Siliconiga Mac, Windows, Linux)
 raadio mcp             AI-agendi ühendamine (transkriptid, teemaplokid)
 raadio parool          kasutajanimi + uus parool / parooli eemaldamine (kohalik veebileht)
+raadio eemalda         eemalda salvesti; salvestuste ja seadete kohta küsib eraldi
 ```
 
 Logi: macOS `~/Library/Logs/raadiosalvestaja.log`, Windows `%LOCALAPPDATA%\Raadiosalvestaja\salvestaja.log`, Linux `~/.local/state/raadiosalvestaja/salvesti.log`.
@@ -110,7 +112,7 @@ Logi: macOS `~/Library/Logs/raadiosalvestaja.log`, Windows `%LOCALAPPDATA%\Raadi
 - **Teine salvestuskaust / port:** `config.env` (`LOCAL_DIR`, `WEB_PORT`) → `raadio restart`.
 - **Kodust väljas ligipääs (kohalik režiim):** Tailscale mõlemasse seadmesse, arvutis `tailscale serve --bg 8788` → `https://<arvuti>.<tailnet>.ts.net` (https-iga töötab ka telefoni laadimine).
 - **Uuendamine:** `raadio update` (või paigalduskäsk uuesti) – seaded ja salvestused jäävad alles. Salvesti kontrollib 12 h järel `https://raadio.mastering.ee/version.json` vs paigalduse `VERSION` faili (`UPDATE_CHECK=0` lülitab välja); teade on `status.json` → `update`. Git-arenduskoopias `VERSION`-it pole – seal uuendusi ei kontrollita ja `raadio update` keeldub (kasuta `git pull`). **R2:** `raadio update` uuendab ainult salvestit; veebileht (Pages) tuleb kasutaja fork'ist → GitHubis *Sync fork → Update branch* (leht võrdleb oma `/version.json`-i salvesti `status.json` → `version_date`-iga ja näitab „⬆ Uuenda veebilehte“).
-- **Eemaldamine:** `raadio tekst eemalda` (kui paigaldatud), `raadio stop`, eemalda taustateenus (macOS: `launchctl bootout gui/$(id -u)/ee.raadiosalvestaja` ja kustuta plist; Windows: `Unregister-ScheduledTask -TaskName Raadiosalvestaja -Confirm:$false` ja kustuta `%LOCALAPPDATA%\Microsoft\WindowsApps\raadio.cmd`; Linux: `systemctl --user disable --now raadiosalvestaja`, kustuta `~/.config/systemd/user/raadiosalvestaja.service` ja `~/.local/bin/raadio`), kustuta rakenduse kaust. Salvestused ja seaded on eraldi (`~/Music/Raadiosalvestaja`, `~/.config/raadiosalvestaja`) – küsi enne kustutamist.
+- **Eemaldamine:** `raadio eemalda` (`recorder/uninstall.py`; loeb vastused stdin-ist) – teenus, `raadio` käsk, kõnetuvastus, MCP-ühendus Claude'is ja Codexis, Windowsi tulemüüri reegel, logi, rakenduse kaust. Salvestused kustuvad ainult sõnaga „kustuta“, seaded eraldi kinnitusega; ära vasta neile kasutaja eest – küsi enne temalt. Salvestuste kaustast kustutatakse ainult salvesti enda failid (`DATA_DIRS`, `DATA_FILES` – uue andmefaili lisamisel täienda), R2-s ja Dockeris andmeid ei puudutata. Git-koopias keeldub. Käsitsi: `raadio tekst eemalda` (kui paigaldatud), `raadio stop`, eemalda taustateenus (macOS: `launchctl bootout gui/$(id -u)/ee.raadiosalvestaja` ja kustuta plist; Windows: `Unregister-ScheduledTask -TaskName Raadiosalvestaja -Confirm:$false` ja kustuta `%LOCALAPPDATA%\Microsoft\WindowsApps\raadio.cmd`; Linux: `systemctl --user disable --now raadiosalvestaja`, kustuta `~/.config/systemd/user/raadiosalvestaja.service` ja `~/.local/bin/raadio`), kustuta rakenduse kaust. Salvestused ja seaded on eraldi (`~/Music/Raadiosalvestaja`, `~/.config/raadiosalvestaja`) – küsi enne kustutamist.
 
 ## Veaotsing
 
