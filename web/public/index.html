@@ -979,7 +979,7 @@ const sec = (id, title, html, count, defOpen = false) => {
   const open = store.get("sec:" + id, defOpen);
   return `<details class="sec" data-sec="${id}" ${open ? "open" : ""}><summary><h2>${esc(title)}${count != null ? ` <span class="cnt">(${count})</span>` : ""}</h2></summary>${html}</details>`;
 };
-const bindSecs = (root) => root.querySelectorAll("details.sec").forEach((d) => d.addEventListener("toggle", () => store.set("sec:" + d.dataset.sec, d.open)));
+const bindSecs = (root) => root.querySelectorAll("details.sec").forEach((d) => d.addEventListener("toggle", () => d.dataset.auto || store.set("sec:" + d.dataset.sec, d.open)));  // auto = otsing avas
 
 // mahuplokk (Salvestuste saki lõpus)
 function usageSection() {
@@ -1002,7 +1002,9 @@ function usageSection() {
 }
 
 // --- minu saated ---
+let showQuery = "";
 function renderShows(main) {
+  const hadQ = document.activeElement?.id === "showQ", caret = hadQ ? document.activeElement.selectionStart : 0;
   const upcomingEps = config.episodes.filter((e) => !e.auto && Date.parse(e.end) > Date.now());
   // podcasti-feed (autosse: AntennaPod / Android Auto, Apple Podcasts / CarPlay)
   const tok = config.feed_token;
@@ -1016,7 +1018,7 @@ function renderShows(main) {
   for (const s of [...config.shows, ...config.timers]) feedMap.set(normSid(s.id), s.name);
   for (const r of recordings) if (!r.live && !feedMap.has(normSid(r.show_id))) feedMap.set(normSid(r.show_id), r.show);
   const feedShows = [...feedMap.entries()];
-  const feedRow = (label, slug) => `<div class="row" style="cursor:default"><span class="body"><div class="name">${esc(label)}</div>
+  const feedRow = (label, slug) => `<div class="row" data-q="${esc(fold(label))}" style="cursor:default"><span class="body"><div class="name">${esc(label)}</div>
     <div class="sub" style="white-space:normal;word-break:break-all;user-select:all">${esc(feedUrl(slug))}</div></span>
     <button class="btn" data-copy="${esc(feedUrl(slug))}">Kopeeri</button></div>`;
   const podcast = sec("podcast", "Podcast (autos kuulamiseks)", `
@@ -1038,8 +1040,9 @@ function renderShows(main) {
       <button class="btn" id="aiRotate">Vaheta võti</button> <button class="btn ghost" id="aiOff">Lülita välja</button>`
     : `${note("Salajane link, mille kaudu AI-assistent (nt Muse) saab lugeda, mis saated on salvestatud, millal ja mis teemadel. Heli, täistekste ega seadeid link ei ava. Loetu jõuab assistendi teenusesse.")}
       <button class="btn primary" id="aiOn">Loo teemade link</button>`);
-  main.innerHTML = `${sec("shows", "Kõik saated", `
-    ${config.shows.length ? `<div class="list">${config.shows.map((s) => `<div class="row" style="cursor:default">
+  main.innerHTML = `<input class="search" id="showQ" type="search" placeholder="Otsi oma saadetest (saade, jaam)…" value="${esc(showQuery)}">
+    ${sec("shows", "Kõik saated", `
+    ${config.shows.length ? `<div class="list">${config.shows.map((s) => `<div class="row" data-q="${esc(fold(`${s.name} ${stationName(s.station)}`))}" style="cursor:default">
       <span class="body"><div class="stn">${esc(stationName(s.station))}</div><div class="name">${esc(s.name)}</div>
       <label class="sw"><input type="checkbox" data-rer="${s.id}" ${s.reruns ? "checked" : ""}> ka kordused</label>
       ${keepSelect(s)}</span>
@@ -1048,7 +1051,7 @@ function renderShows(main) {
     ${podcast}
     ${aiLink}
     ${sec("episodes", "Üksikud episoodid", `
-    ${upcomingEps.length ? `<div class="list">${upcomingEps.map((e) => `<div class="row" style="cursor:default">
+    ${upcomingEps.length ? `<div class="list">${upcomingEps.map((e) => `<div class="row" data-q="${esc(fold(`${e.title} ${e.show?.name || ""} ${stationName(e.station)} ${dayLabel(dayKey(e.start))}`))}" style="cursor:default">
       <span class="body"><div class="stn">${esc(stationName(e.station))}</div><div class="name">${esc(e.title)}</div><div class="sub">${dayLabel(dayKey(e.start))} ${fmtTime(e.start)}–${fmtTime(e.end)}</div></span>
       <button class="btn" data-rme="${e.id}">Eemalda</button></div>`).join("")}</div>`
       : '<div class="empty">Ühtegi üksikut episoodi pole valitud.</div>'}`, upcomingEps.length)}
@@ -1058,8 +1061,24 @@ function renderShows(main) {
         .map(([v, t, d]) => `<label class="row" style="cursor:pointer"><input type="radio" name="aud" value="${v}" ${!!config.audio?.stereo === v ? "checked" : ""}>
           <span class="body"><div class="name">${t}</div><div class="sub" style="white-space:normal">${d}</div></span></label>`).join("")}
       </div><p class="sub" style="font-size:13px;color:var(--muted);margin:8px 0 0">Kehtib järgmistele salvestustele; olemasolevad failid jäävad samaks.</p>`, config.audio?.stereo ? "stereo" : "mono")}
-`;
+    <div class="empty" id="showNone" hidden>Ei leidnud midagi.</div>`;
   bindSecs(main);
+  // otsing: ainult sobivad read; jaotised, kus midagi leidus, on otsingu ajal lahti
+  const q = $("#showQ", main), filter = () => {
+    const words = fold(showQuery).split(/\s+/).filter(Boolean);
+    let any = false;
+    main.querySelectorAll("[data-q]").forEach((el) => (el.hidden = !words.every((w) => el.dataset.q.includes(w))));
+    main.querySelectorAll("details.sec").forEach((d) => {
+      const hit = !!$("[data-q]:not([hidden])", d);
+      d.hidden = !!words.length && !hit; any ||= !d.hidden;
+      if (words.length) { d.dataset.auto = 1; d.open = hit; }
+      else if (d.dataset.auto) { d.open = store.get("sec:" + d.dataset.sec, false); setTimeout(() => { if (!showQuery.trim()) delete d.dataset.auto; }, 100); }
+    });
+    $("#showNone", main).hidden = any;
+  };
+  q.oninput = () => { showQuery = q.value; filter(); };
+  filter();
+  if (hadQ) { q.focus(); q.setSelectionRange(caret, caret); }
   main.querySelectorAll('input[name="aud"]').forEach((r) => r.onchange = async () => {
     config.audio = { stereo: r.value === "true" }; await saveConfig(); toast(config.audio.stereo ? "Edaspidi stereo" : "Edaspidi mono");
   });
