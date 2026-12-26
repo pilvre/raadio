@@ -5,6 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Avalikus repos on testid tasuta ja jooksevad kõik. Privaatses kulutavad need minuteid (Mac 10×, Windows 2×):
+# seal jookseb automaatselt ainult unit, paigaldustestid käsitsi (gh workflow run test.yml).
 jobs:
   unit:
     runs-on: ubuntu-24.04  # uuemas pole Python 3.9
@@ -19,6 +21,7 @@ jobs:
       - run: node --test web/test/mcp.test.mjs
 
   windows:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -88,6 +91,7 @@ jobs:
           if ($left.Count -ne 1 -or $left[0].Name -ne "minu laul.mp3") { throw "kaustas: $left" }
 
   macos:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
@@ -135,6 +139,7 @@ jobs:
           test "$(find $data -type f)" = "$data/rec/minu laul.mp3"
 
   linux:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -190,6 +195,7 @@ jobs:
           test "$n" -ge 2 && test "$(ls $data/rec | wc -l)" = "$n"
 
   docker:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

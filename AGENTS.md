@@ -144,4 +144,4 @@ cd web && npm install && printf 'AUTH_USER=t\nAUTH_PASS=t\nDEV_NO_AUTH=1\n' > .d
 RAADIO_CONF=/tmp/test.env recorder/.venv/bin/python recorder/kuku_recorder.py   # eraldi testkoopia (oma seaded/kaust/port)
 ```
 
-Hoia `recorder/webserver.py` ja `web/functions/` API-d sünkroonis (erand: `/teemad/` ja `/mcp/` on ainult Pagesis) – veebileht eeldab mõlemast sama vastust. Testid: `recorder/tests/test_core.py`, `node --test web/test/mcp.test.mjs`. CI (`.github/workflows/test.yml`) testib paigaldust Macis, Windowsis, Linuxis ja Dockeris.
+Hoia `recorder/webserver.py` ja `web/functions/` API-d sünkroonis (erand: `/teemad/` ja `/mcp/` on ainult Pagesis) – veebileht eeldab mõlemast sama vastust. Testid: `recorder/tests/test_core.py`, `node --test web/test/mcp.test.mjs`. CI (`.github/workflows/test.yml`) testib paigaldust Macis, Windowsis, Linuxis ja Dockeris. Privaatses repos jookseb automaatselt ainult `unit` (minutid on piiratud); suurema paigaldusmuudatuse järel käivita enne avaldamist ülejäänud käsitsi: `gh workflow run test.yml`.
