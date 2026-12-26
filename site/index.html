@@ -698,7 +698,7 @@
     Kui ühendasid oma fork'i Cloudflare'iga, vali projektis <b>Pages</b> (mitte Worker) ja seadetes
     <i>Root directory</i> <code>web</code>, <i>Build output</i> <code>public</code>, build command tühi – siis tuleb siia
     sinu salvestite leht. Juhend: <a href="https://raadio.mastering.ee/#paigaldus">raadio.mastering.ee</a>.</div></div>
-  <div class="news"><div><b>Uus:</b> aruta salvestatud saateid telefonis oma AI-assistendiga ja saa link, mis avab saate õigest
+  <div class="news"><div><b>Uus:</b> aruta salvestatud saateid oma AI-assistendiga telefonis või arvutis ja saa link, mis avab saate õigest
     kohast (Cloudflare’i variant, <a href="#assistent">juhend</a>). Salvestada saab ka ETV, ETV2 ja ETV+ saateid, ainult heli.<br>Kui salvesti on sul juba olemas, siis uuenda: terminalis (Windowsi puhul
     PowerShell) kirjuta <code>raadio update</code>; Cloudflare'i puhul uuenda GitHubis ka oma koopia → <i>Sync fork</i> →
     <i>Update branch</i>; NAS-is <code>docker compose pull &amp;&amp; docker compose up -d</code>.<br>
@@ -804,8 +804,8 @@
               <path d="M4 5h16v11H11l-5 4v-4H4z" />
               <path d="M8 9h8M8 12h5" />
             </svg></div>
-          <h3>Aruta saateid telefonis</h3>
-          <p>Küsi AI-assistendilt, millest räägiti, ja saa link, mis avab saate õigest kohast. Vajab tasuta Cloudflare’i varianti.
+          <h3>Aruta saateid assistendiga</h3>
+          <p>Küsi telefonis või arvutis AI-assistendilt, millest räägiti, ja saa link, mis avab saate õigest kohast. Vajab tasuta Cloudflare’i varianti.
             <a href="#assistent">Kuidas?</a></p>
         </div>
         <div class="card">
@@ -1011,8 +1011,8 @@
           limiiti. Tekstid ja teemad on isiklikuks kasutuseks nagu salvestusedki.</p>
       </div>
       <div id="assistent" style="margin-top:44px">
-        <h2 style="font-size:24px">Aruta saateid assistendiga telefonis <span class="uus inline">UUS!</span></h2>
-        <p class="sub" style="margin-bottom:20px">Oled arvutist eemal? Küsi assistendilt „millest täna hommikul räägiti?“ või „kus oli juttu
+        <h2 style="font-size:24px">Aruta saateid assistendiga telefonis ja arvutis <span class="uus inline">UUS!</span></h2>
+        <p class="sub" style="margin-bottom:20px">Küsi assistendilt „millest täna hommikul räägiti?“ või „kus oli juttu
           elektri hinnast?“ ja saad lingi, mis avab sinu salvesti õigest kohast. Töötab Cloudflare’i variandis, kus leht on kättesaadav ka
           väljaspool kodu.</p>
         <ol class="steps">
@@ -1022,7 +1022,7 @@
           </li>
           <li>
             <div><b>Lisa see assistendile.</b> Claude: ava arvutis claude.ai → Settings → Connectors → Add custom connector, kleebi
-              aadress ja jäta OAuthi väljad tühjaks. Seejärel töötab see ka telefonis. Teistes assistentides sõltub MCP-ühenduse
+              aadress ja jäta OAuthi väljad tühjaks. Seejärel töötab see nii arvutis kui ka telefonis. Teistes assistentides sõltub MCP-ühenduse
               lisamine paketist.</div>
           </li>
           <li>
