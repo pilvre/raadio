@@ -1047,7 +1047,7 @@ function renderShows(main) {
     ? `<div class="list"><div class="row" style="cursor:default"><span class="body"><div class="name">MCP aadress</div>
       <div class="sub" style="white-space:normal;word-break:break-all;user-select:all">${esc(mcpUrl)}</div></span>
       <button class="btn" data-copy="${esc(mcpUrl)}">Kopeeri</button></div></div>
-      ${note("<b>Claude:</b> ava arvutis claude.ai → Settings → Connectors → Add custom connector, kleebi aadress ja jäta OAuthi väljad tühjaks. Seejärel töötab see ka telefonis. Teistes assistentides lisa kohandatud MCP-ühendus ilma autentimiseta (sõltub paketist).")}
+      ${note("<b>Claude:</b> ava arvutis claude.ai → Settings → Connectors → Add custom connector, kleebi aadress. Sisselogimist pole vaja, sest võti on juba aadressis: kui küsitakse autentimist, ära vali OAuthi, vaid ilma sisselogimiseta (<i>No authentication</i>). Seejärel töötab see ka telefonis. Teistes assistentides lisa kohandatud MCP-ühendus ilma autentimiseta (sõltub paketist).")}
       ${note("Küsi näiteks „millest täna hommikul räägiti?“ või „kus oli juttu elektri hinnast, anna link“. Link avab selle lehe õigest kohast. Aadress on salajane: igaüks, kellel see on, saab lugeda sinu saadete nimekirja, teemasid ja täistekste.")}
       ${note("<b>Muse:</b> palu tal anda link ja vajuta sellele, siis ▶. Kui Muse avab lehe ise oma brauseris, kuuled heli alles siis, kui võtad brauseri üle.")}
       <button class="btn" id="mcpRotate">Vaheta võti</button> <button class="btn ghost" id="mcpOff">Lülita välja</button>`
