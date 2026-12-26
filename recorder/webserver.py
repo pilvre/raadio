@@ -8,6 +8,7 @@ import hmac
 import json
 import re
 import threading
+import time
 import zlib
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -17,6 +18,7 @@ from urllib.parse import parse_qs, quote, urlparse
 from transcribe import text_key
 
 PUBLIC_DIR = Path(__file__).resolve().parent.parent / "web" / "public"
+LOGIN_FILE = PUBLIC_DIR / "login.html"
 STATIONS_FILE = Path(__file__).resolve().parent.parent / "web" / "stations.json"
 LIVE_STALE_S = 10 * 60
 KEY_RE = re.compile(r"^(rec|live)/[\w.-]+\.mp3$")
@@ -120,7 +122,7 @@ def normalize_config(body):
         "episodes": eps,
         "timers": timers,
         "audio": {"stereo": bool((body.get("audio") or {}).get("stereo"))},
-        **{k: body[k] for k in ("feed_token", "topics_token") if re.fullmatch(r"[\w-]{20,64}", str(body.get(k) or ""))},
+        **{k: body[k] for k in ("feed_token", "topics_token", "mcp_token") if re.fullmatch(r"[\w-]{20,64}", str(body.get(k) or ""))},
         "synced": {_s(k, 40): _s(v, 40) for k, v in (body.get("synced") or {}).items()},
         "updated": now.isoformat(),
     }
@@ -195,6 +197,24 @@ def build_feed(recs, base, token, slug, name=None, topics=None):
 </rss>"""
 
 
+# --- sisselogimisvormi küpsis (sama mis web/lib/session.js; ilma Secure'ita, sest koduvõrgus on http) ---
+SESSION_S = 180 * 86400
+
+
+def _session_sig(auth, exp):
+    return hmac.new(f"{auth[0]}\0{auth[1]}".encode(), f"raadio-session:{exp}".encode(), "sha256").hexdigest()
+
+
+def session_cookie(auth, now=None):
+    exp = int(time.time() if now is None else now) + SESSION_S
+    return f"raadio_session={exp}.{_session_sig(auth, exp)}; Path=/; Max-Age={SESSION_S}; HttpOnly; SameSite=Lax"
+
+
+def session_ok(auth, cookie, now=None):
+    m = re.search(r"(?:^|;\s*)raadio_session=([0-9]{1,12})\.([0-9a-f]{64})(?:;|$)", cookie or "")
+    return bool(m) and int(m[1]) > (time.time() if now is None else now) and hmac.compare_digest(m[2], _session_sig(auth, m[1]))
+
+
 def make_handler(store, auth, lan=None):
     stations_def = json.loads(STATIONS_FILE.read_text(encoding="utf-8"))
 
@@ -214,18 +234,21 @@ def make_handler(store, auth, lan=None):
             self.end_headers()
             self.wfile.write(body)
 
-        def send_text(self, text, status):
+        def send_text(self, text, status, ctype="text/plain"):
             body = text.encode()
             self.send_response(status)
-            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Type", f"{ctype}; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             if status == 401:
+                self.send_header("Cache-Control", "no-store")
                 self.send_header("WWW-Authenticate", 'Basic realm="Raadiosalvesti", charset="UTF-8"')
             self.end_headers()
             self.wfile.write(body)
 
         def authorized(self):
             if not auth:
+                return True
+            if session_ok(auth, self.headers.get("Cookie", "")):
                 return True
             h = self.headers.get("Authorization", "")
             if h.startswith("Basic "):
@@ -238,6 +261,19 @@ def make_handler(store, auth, lan=None):
                     return False
             return False
 
+        def login(self):
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(n)) if 0 < n <= 10_000 else {}
+                user, pw = str(body.get("user") or ""), str(body.get("pass") or "")
+            except (ValueError, AttributeError):
+                user = pw = ""
+            if not (hmac.compare_digest(user.encode(), auth[0].encode()) & hmac.compare_digest(pw.encode(), auth[1].encode())):
+                return self.send_text("vale parool", 403)  # mitte 401: brauser ei tohi siin oma parooliakent avada
+            self.send_response(204)
+            self.send_header("Set-Cookie", session_cookie(auth))
+            self.end_headers()
+
         def route(self, method):
             url = urlparse(self.path)
             # podcasti-feed: salajane võti asendab parooli (ainult salvestused, mitte valikud)
@@ -246,7 +282,12 @@ def make_handler(store, auth, lan=None):
                     return self.feed(url, head=method == "HEAD")
                 except BrokenPipeError:
                     return
+            if auth and url.path == "/api/login":
+                return self.login() if method == "POST" else self.send_text("", 405)
             if not self.authorized():
+                if method == "GET" and "text/html" in self.headers.get("Accept", "") and LOGIN_FILE.exists():
+                    # rakendusesisene brauser ei näita parooliakent, vaid 401 sisu
+                    return self.send_text(LOGIN_FILE.read_text(encoding="utf-8"), 401, "text/html")
                 return self.send_text("Sisselogimine vajalik", 401)
             q = parse_qs(url.query)
             p = url.path
@@ -321,6 +362,7 @@ def make_handler(store, auth, lan=None):
 
         do_GET = lambda self: self.route("GET")
         do_HEAD = lambda self: self.route("HEAD")
+        do_POST = lambda self: self.route("POST")
         do_PUT = lambda self: self.route("PUT")
         do_DELETE = lambda self: self.route("DELETE")
 

@@ -19,6 +19,7 @@ Jaamad: Raadio Kuku, Vikerraadio, Raadio 2, Klassikaraadio, Raadio 4, Raadio Tal
 - **Otse-eeter:** ▶ Otse kuulab valitud jaama kohe
 - **Salvesta kohe:** ⏺ Salvesta paneb valitud jaama kohe salvestama 30–180 minutiks (pikem salvestus jaguneb täistundide kaupa); „Lõpeta kohe“ peatab ja salvestatu jääb alles
 - **Teemad:** sinu AI-agent jagab saate teemadeks – klõpsa ja hüppa otse huvitava jutu juurde, ka podcastirakenduses
+- **Aruta saateid assistendiga telefonis** (R2 režiim): küsi, millest räägiti, ja saa link, mis avab saate õigest kohast
 - **Telefoni laadimine** kuulamiseks ilma võrguta või MP3 failina
 - **Heli:** mono 64 kbps (vaikimisi, jutusaated) või stereo 128 kbps (muusika) – „Minu saated“ → Salvestuse heli
 - Katkenud salvestus päästetakse sildiga „katkestatud“
@@ -141,6 +142,10 @@ Kindlaid käske pole. Küsida võid ka muud: „Mis saates räägiti Rail Baltic
 Agent näeb ainult salvestuste nimekirja, tekste ja teemasid; kustutada ega seadeid muuta ta Raadiosalvesti kaudu ei saa. Loetud tekst läheb sinu valitud AI-teenusesse ja kulutab selle limiiti (tund juttu ≈ 50 000 tähemärki). Tekstid ja teemad on isiklikuks kasutuseks nagu salvestusedki.
 
 **Küsi teemade kohta ka veebiassistendilt (R2 režiim).** „Minu saated“ → **Teemad AI-assistendile** → „Loo teemade link“ → „Kopeeri juhis“ ja kleebi see assistendi (nt Muse) vestlusesse. Assistent peab oskama veebiaadresse avada. Ta saab lugeda, mis saated on salvestatud, millal ja mis teemadel, aga mitte heli, täistekste ega seadeid. Teemade ajalugu jääb alles ka siis, kui salvestus kustub. Link on salajane: ära jaga seda; võtit saab igal ajal vahetada.
+
+**Aruta saateid assistendiga telefonis (R2 režiim).** „Minu saated“ → **AI-assistent telefonis (MCP)** → „Loo MCP aadress“ → „Kopeeri“. Claude: ava arvutis claude.ai → Settings → Connectors → Add custom connector, kleebi aadress ja jäta OAuthi väljad tühjaks; seejärel töötab ühendus ka telefonis. Teistes assistentides sõltub kohandatud MCP-ühenduse lisamine paketist. Küsi nt „millest täna hommikul räägiti?“ või „kus oli juttu elektri hinnast, anna link“ – link avab sinu salvesti lehe õigest kohast (vahel tuleb ise ▶ vajutada). Assistent saab lugeda saadete nimekirja, teemasid ja täistekste, aga mitte midagi muuta. Aadress on salajane ja kuulub ainult sinu lehele: ära jaga seda; võtit saab igal ajal vahetada.
+
+**Muse:** avab mängimislingi oma brauseris ise õigest kohast. Heli kuuled alles siis, kui võtad brauseri üle. Seepärast palu tal koht üles otsida ja saade pausile jätta, muidu mängib see vaikuses edasi, nt „otsi koht, kus räägiti elektri hinnast, ja jäta pausile“. Seejärel võta brauser üle ja vajuta ▶. Kui leht küsib parooli, sisesta see ise lehel, mitte vestluses.
 
 ## Taustateenuse juhtimine
 

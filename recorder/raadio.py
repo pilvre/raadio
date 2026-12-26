@@ -367,7 +367,7 @@ def mcp(target=None):
     import shutil
     if not target and not sys.stdin.isatty():
         import mcp_server
-        return mcp_server.serve(make_storage(env()))
+        return mcp_server.serve(make_storage(env()), url())
     if DOCKER:
         cmd, args = "docker", ["exec", "-i", "raadiosalvesti", "raadio", "mcp"]
     else:

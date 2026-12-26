@@ -225,6 +225,11 @@ def test_mcp_topics_roundtrip():
         call("save_topics", id="s1", topics=old)  # loetu tagasi salvestamine ei muuda midagi
         assert st.get_json("topics.json") == before
         assert call("list_recordings", needs_topics=True)[0] == "No matching recordings."
+        assert call("get_play_link", id="s1")[1]  # veebilehe aadress pole veel teada
+        st.put_json("config.json", {"site": "https://minu.example"})
+        assert call("get_play_link", id="s1", time="1:00:10")[0] == "https://minu.example/#kuula=s2&t=0:00:10"
+        lib.web = "http://kodu:8788"
+        assert call("get_play_link", id="s1")[0] == "http://kodu:8788/#kuula=s1"
         assert mcp.handle(lib, {"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
 
 
@@ -349,6 +354,41 @@ def test_uninstall_touches_only_own_files():
         assert t.read_text(encoding="utf-8") == 'model = "x"\nl = [\n  ["a"],\n]\n\n[mcp_servers.muu]\ncommand = "y"\n'
         t.write_text('[mcp_servers.raadiosalvesti]\nargs = ["/teine/raadio.py", "mcp"]\n')
         assert not u.drop_codex(tmp)
+
+
+def test_login_form_and_session():
+    import http.client
+    import json
+    import tempfile
+    import threading
+    from http.server import ThreadingHTTPServer
+    from storage import LocalStorage
+    with tempfile.TemporaryDirectory() as tmp:
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), w.make_handler(LocalStorage(tmp), ("õie", "pärn")))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+        def go(method, path, body=None, **headers):
+            c = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=10)
+            c.request(method, path, body, headers)
+            r = c.getresponse()
+            out = r.status, r.read().decode(), r.headers
+            c.close()
+            return out
+        try:
+            st, page, h = go("GET", "/", Accept="text/html")
+            assert st == 401 and "<form" in page and h["WWW-Authenticate"]
+            assert go("GET", "/api/config")[:2] == (401, "Sisselogimine vajalik")
+            for bad in ("{", "[]", "{}", json.dumps({"user": "õie", "pass": "x"})):
+                assert go("POST", "/api/login", bad.encode())[0] == 403
+            st, _, h = go("POST", "/api/login", json.dumps({"user": "õie", "pass": "pärn"}).encode())
+            cookie = h["Set-Cookie"].split(";")[0]
+            assert st == 204 and go("GET", "/api/config", Cookie=cookie)[0] == 200
+            assert go("GET", "/api/config", Cookie=cookie[:-1] + ("0" if cookie[-1] != "0" else "1"))[0] == 401
+            assert not w.session_ok(("õie", "uus"), cookie) and not w.session_ok(("õie", "pärn"), cookie, now=9e9)
+            assert w.session_cookie(("u", "p"), 0).startswith("raadio_session=15552000.839d386b")  # sama arvutus mis web/lib/session.js
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 if __name__ == "__main__":
