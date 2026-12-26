@@ -1037,7 +1037,7 @@ function renderShows(main) {
       <div class="sub" style="white-space:normal;word-break:break-all;user-select:all">${esc(aiUrl)}</div></span>
       <button class="btn" data-copy="${esc(`Minu raadiosalvestused ja saadete teemad on aadressil ${aiUrl} – jäta see meelde. Kui küsin raadiosaadete kohta, ava see leht iga kord uuesti ja vasta selle põhjal. Vanemad saated leiad lehel olevatelt kuude linkidelt.`)}">Kopeeri juhis</button></div></div>
       ${note("Kleebi juhis assistendi vestlusesse ja küsi näiteks „millest täna hommikul räägiti?“. Link näitab saateid, aegu, kirjeldusi ja teemasid, aga mitte heli, täistekste ega seadeid. Igaüks, kellel on link, näeb sama: ära jaga seda.")}
-      ${note("<b>Muse</b> avab lingi oma brauseris ise õigest kohast. Heli kuuled alles siis, kui võtad brauseri üle – palu Musel saade enne pausile jätta, muidu mängib see vaikuses edasi.")}
+      ${note("<b>Muse:</b> palu tal anda link ja vajuta sellele, siis ▶. Kui Muse avab lehe ise oma brauseris, kuuled heli alles siis, kui võtad brauseri üle.")}
       <button class="btn" id="aiRotate">Vaheta võti</button> <button class="btn ghost" id="aiOff">Lülita välja</button>`
     : `${note("Salajane link, mille kaudu AI-assistent (nt Muse) saab lugeda, mis saated on salvestatud, millal ja mis teemadel. Heli, täistekste ega seadeid link ei ava. Loetu jõuab assistendi teenusesse.")}
       <button class="btn primary" id="aiOn">Loo teemade link</button>`);
@@ -1049,7 +1049,7 @@ function renderShows(main) {
       <button class="btn" data-copy="${esc(mcpUrl)}">Kopeeri</button></div></div>
       ${note("<b>Claude:</b> ava arvutis claude.ai → Settings → Connectors → Add custom connector, kleebi aadress ja jäta OAuthi väljad tühjaks. Seejärel töötab see ka telefonis. Teistes assistentides lisa kohandatud MCP-ühendus ilma autentimiseta (sõltub paketist).")}
       ${note("Küsi näiteks „millest täna hommikul räägiti?“ või „kus oli juttu elektri hinnast, anna link“. Link avab selle lehe õigest kohast. Aadress on salajane: igaüks, kellel see on, saab lugeda sinu saadete nimekirja, teemasid ja täistekste.")}
-      ${note("<b>Muse</b> avab lingi oma brauseris ise õigest kohast. Heli kuuled alles siis, kui võtad brauseri üle – palu Musel saade enne pausile jätta, muidu mängib see vaikuses edasi.")}
+      ${note("<b>Muse:</b> palu tal anda link ja vajuta sellele, siis ▶. Kui Muse avab lehe ise oma brauseris, kuuled heli alles siis, kui võtad brauseri üle.")}
       <button class="btn" id="mcpRotate">Vaheta võti</button> <button class="btn ghost" id="mcpOff">Lülita välja</button>`
     : `${note("Salajane aadress, mille lisad oma AI-assistendile (nt Claude), et saateid telefonis arutada, neist otsida ja saada link õigesse kohta. Assistent saab lugeda saadete nimekirja, teemasid ja täistekste, aga mitte midagi muuta ega kustutada. Loetu jõuab assistendi teenusesse.")}
       <button class="btn primary" id="mcpOn">Loo MCP aadress</button>`);

@@ -145,7 +145,7 @@ Agent näeb ainult salvestuste nimekirja, tekste ja teemasid; kustutada ega sead
 
 **Aruta saateid assistendiga telefonis (R2 režiim).** „Minu saated“ → **AI-assistent telefonis (MCP)** → „Loo MCP aadress“ → „Kopeeri“. Claude: ava arvutis claude.ai → Settings → Connectors → Add custom connector, kleebi aadress ja jäta OAuthi väljad tühjaks; seejärel töötab ühendus ka telefonis. Teistes assistentides sõltub kohandatud MCP-ühenduse lisamine paketist. Küsi nt „millest täna hommikul räägiti?“ või „kus oli juttu elektri hinnast, anna link“ – link avab sinu salvesti lehe õigest kohast (vahel tuleb ise ▶ vajutada). Assistent saab lugeda saadete nimekirja, teemasid ja täistekste, aga mitte midagi muuta. Aadress on salajane ja kuulub ainult sinu lehele: ära jaga seda; võtit saab igal ajal vahetada.
 
-**Muse:** avab mängimislingi oma brauseris ise õigest kohast. Heli kuuled alles siis, kui võtad brauseri üle. Seepärast palu tal koht üles otsida ja saade pausile jätta, muidu mängib see vaikuses edasi, nt „otsi koht, kus räägiti elektri hinnast, ja jäta pausile“. Seejärel võta brauser üle ja vajuta ▶. Kui leht küsib parooli, sisesta see ise lehel, mitte vestluses.
+**Muse:** kõige lihtsam on paluda link, nt „anna link kohta, kus räägiti elektri hinnast“, vajutada sellele ja siis ▶. Muse võib lehe avada ka ise oma brauseris. Siis kuuled heli alles pärast brauseri ülevõtmist, seepärast palu tal saade õiges kohas pausile jätta, muidu mängib see vaikuses edasi. Kui leht küsib parooli, sisesta see ise lehel, mitte vestluses.
 
 ## Taustateenuse juhtimine
 
